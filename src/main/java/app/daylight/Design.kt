@@ -89,16 +89,16 @@ val primary @Composable get() = MaterialTheme.colorScheme.primary
 
 private val previewDecode = Mutex()
 
-@Composable fun Photo(file: File, modifier: Modifier) {
+@Composable fun Photo(file: File, modifier: Modifier, crop: Crop) {
     var image by remember { mutableStateOf<ImageBitmap?>(null) }
     var size by remember { mutableStateOf(IntSize.Zero) }
-    LaunchedEffect(file,size) {
+    LaunchedEffect(file,size,crop) {
         val target = size
         if (target.width <= 0 || target.height <= 0) return@LaunchedEffect
         val next = withContext(Dispatchers.IO) {
             previewDecode.withLock {
                 ensureActive()
-                FrameDecoder.load(file,target.width,target.height,2_800_000)?.asImageBitmap()
+                FrameDecoder.load(file,target.width,target.height,2_800_000,crop)?.asImageBitmap()
             }
         }
         if (next != null) image = next
@@ -118,6 +118,10 @@ private val previewDecode = Mutex()
         fun p(x:Int,y:Int) = Offset(x*u,y*u)
         fun line(x:Int,y:Int,a:Int,b:Int) = drawLine(tint,p(x,y),p(a,b),pen,StrokeCap.Round)
         when(name) {
+            "crop" -> {
+                line(6,2,6,18); line(6,18,22,18)
+                line(2,6,18,6); line(18,6,18,22)
+            }
             "back" -> { line(4,12,20,12); line(4,12,11,5); line(4,12,11,19) }
             "sun" -> {
                 line(2,19,22,19);line(4,15,20,15);line(12,3,12,6);line(4,7,6,9);line(20,7,18,9)

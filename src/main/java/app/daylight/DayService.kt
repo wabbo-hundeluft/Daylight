@@ -69,6 +69,7 @@ class DayService : WallpaperService(), SharedPreferences.OnSharedPreferenceChang
         private val worker = Handler(thread.looper)
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         private var last: String? = null
+        private var lastCrop: Crop? = null
         private var drawnVersion = -1
         private var surfaceVersion = 0
         private var showing = false
@@ -129,10 +130,10 @@ class DayService : WallpaperService(), SharedPreferences.OnSharedPreferenceChang
                 val plan = paper?.schedule?.plan(ZonedDateTime.now(),nightMode(),paper.place)
                 next = plan?.nextMillis
                 val file = if (plan != null) paper.image(plan.index) else null
-                if (version == drawnVersion && last == file?.path) {
+                if (version == drawnVersion && last == file?.path && lastCrop == paper?.crop) {
                     success = true
                 } else {
-                    val bitmap = file?.let { FrameDecoder.load(it,w,h,4_600_000) }
+                    val bitmap = file?.let { FrameDecoder.load(it,w,h,4_600_000,requireNotNull(paper).crop) }
                     try {
                         // Keep the last good frame on transient I/O or surface failures.
                         if (token != generation) return
@@ -140,6 +141,7 @@ class DayService : WallpaperService(), SharedPreferences.OnSharedPreferenceChang
                             success = draw(bitmap)
                             if (success) {
                                 last = file?.path
+                                lastCrop = paper?.crop
                                 drawnVersion = version
                             }
                         }

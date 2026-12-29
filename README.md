@@ -1,4 +1,4 @@
-# Daylight 1.1 für Android
+# Daylight 1.2 für Android
 
 Native Offline-App für ein dynamisches macOS-Wallpaper. Die Oberfläche folgt dem freigegebenen [Kite-Design](https://kite.new/p/fi4s59q5fvvwc47m). Daylight ist der lokale App-Name. Die App hat keine Internetberechtigung, keine Analysefunktion und keinen Hintergrund-Standortzugriff.
 
@@ -7,8 +7,11 @@ Native Offline-App für ein dynamisches macOS-Wallpaper. Die Oberfläche folgt d
 1. Die signierte APK auf ein Gerät mit Android 10 oder neuer übertragen und über die Android-Dateiauswahl installieren. Android kann eine Freigabe für diese Installationsquelle verlangen.
 2. In Daylight eine lokale dynamische HEIC- oder HEIF-Datei auswählen. Der Android-Dateidialog kann zusätzlich Dokumentanbieter anzeigen, die selbst eine Verbindung benötigen.
 3. Die Vorschauzeit verschieben oder bei einem Erscheinungsbild-Paar zwischen Hell und Dunkel wechseln. Das ändert den aktiven Hintergrund nicht.
-4. Bei einem Sonnenstandsmotiv einmalig den ungefähren Standort erlauben oder eine nahegelegene Stadt auswählen. Die Vorschau vor der Auswahl verwendet eine Modellposition in der aktuellen Zeitzone.
-5. In Android bestätigen. Die angebotenen Ziele bestimmt das Gerät. Beim nächsten Öffnen zeigt Daylight den Dienststatus an.
+4. Oben rechts das Zuschneiden-Symbol öffnen. Das Bild verschieben und mit zwei Fingern oder dem Regler zwischen 1× und 4× zoomen. Mit „Ausschnitt übernehmen“ zur Vorschau zurückkehren. „Wallpaper aktivieren“ antippen.
+5. Bei einem Sonnenstandsmotiv einmalig den ungefähren Standort erlauben oder eine nahegelegene Stadt auswählen. Die Vorschau vor der Auswahl verwendet eine Modellposition in der aktuellen Zeitzone.
+6. In Android bestätigen. Die angebotenen Ziele bestimmt das Gerät. Beim nächsten Öffnen zeigt Daylight den Dienststatus an.
+
+Auch beim aktiven Wallpaper öffnet das Symbol den Editor. Bei einem Update von 1.0 oder 1.1 sind die vorbereiteten Bilder bereits beschnitten. Für die volle Bildbreite die ursprüngliche HEIC-Datei einmal neu importieren.
 
 Der Import benötigt freien Speicher für die temporäre Quelldatei und für vorbereitete Bilder. Ein abgebrochener Wechsel behält das bisherige Set. Die Auswahldatei bleibt beim Dokumentanbieter unverändert.
 
@@ -33,6 +36,8 @@ Der letzte Befehl benötigt ein angeschlossenes Testgerät. Die Debug-APK liegt 
 | Schedule.kt | Trennt Zeit, Sonnenstand und Systemdarstellung. Bewahrt optionale ap-Zuordnungen und alte o-Werte. Die Vorschau benutzt denselben Auswahlcode wie die Engine. |
 | Storage.kt | Kopiert per Storage Access Framework, bereitet Bilder sequenziell auf und verwaltet aktuelle, vorgemerkte und gerade in Android geprüfte Sets. |
 | MainActivity.kt | Verbindet ViewModel, Dateiauswahl, Android-Standort und ACTION_CHANGE_LIVE_WALLPAPER. |
+| Crop.kt, CropEditor.kt | Berechnen den sichtbaren Bereich und erlauben Ziehen, Zoomen und Zurücksetzen. |
+| FrameDecoder.kt | Dekodiert die gewählte Region für Vorschau und Wallpaper mit begrenzter Zielauflösung. |
 | DayService.kt | WallpaperService mit separater Engine für die Systemvorschau. Zeichnet auf einem HandlerThread in eine Surface. |
 | Design.kt, Screens.kt, Sheets.kt | Compose-Theme, flexible Layouts, Zeitregler, Dialoge, Fehlerbehebung, Offline-Ortswahl. Englisch und Deutsch über die Gerätesprache. |
 
@@ -40,7 +45,7 @@ Der letzte Befehl benötigt ein angeschlossenes Testgerät. Die Debug-APK liegt 
 
 Die Bildnummer der Apple-Zeitdaten ist der Index in der Folge sichtbarer Vollbilder. Eine HEIF-Kachel ist kein eigener Zeitpunkt. Für jedes referenzierte Bild setzt die App pitm in der temporären Kopie auf die zugehörige Item-ID. Dadurch kann Android über ImageDecoder jeweils ein einzelnes Hauptbild lesen. Die Originaldatei wird nicht umgeschrieben. Ein begrenzter zweiter Pfad nutzt MediaMetadataRetriever.getPrimaryImage. Das Verfahren ist auf die Android-HEIF-Codecs angewiesen. Ein nativer HEVC-Decoder wird nicht ausgeliefert.
 
-ImageDecoder skaliert auf maximal 1920 bis 3000 Pixel Höhe abhängig vom Display, begrenzt auf die Quellauflösung. Ein mittiger Ausschnitt mit Reserve für verschiedene Hochformate wird in sRGB als JPEG mit Qualität 94 gespeichert. Hochformat hat Vorrang. Auf Querformat-Displays ist der Ausschnitt enger. HDR und Farbräume außerhalb sRGB bleiben nicht vollständig erhalten. Die Engine verarbeitet nach der Einrichtung keine HEIC-Dateien mehr. Der temporäre Container wird entfernt.
+ImageDecoder skaliert auf maximal 1920 bis 3000 Pixel Höhe abhängig vom Display, begrenzt auf die Quellauflösung. Seit 1.2 bleibt das Seitenverhältnis beim Import erhalten. Das Zielbild ist auf etwa 12 Megapixel begrenzt und wird in sRGB als JPEG mit Qualität 94 gespeichert. Die zusätzliche Breite kann mehr lokalen Speicher beanspruchen. Der Editor arbeitet mit einem verkleinerten Übersichtsbild. Änderungen speichern nur Zoom und relativen Mittelpunkt für alle Tagesphasen zusammen. 1× füllt die Fläche vollständig. Die Bildränder begrenzen die Verschiebung. Bei starker Vergrößerung sinkt die sichtbare Detailauflösung. Ein anderes Seitenverhältnis der Android-Surface oder zusätzlicher Launcher-Zoom kann den sichtbaren Bereich verändern. HDR und Farbräume außerhalb sRGB bleiben nicht vollständig erhalten. Die Engine verarbeitet nach der Einrichtung keine HEIC-Dateien mehr. Der temporäre Container wird entfernt.
 
 Schutzgrenzen umfassen 1 GiB Eingabedaten, 2 MB XMP, höchstens 96 referenzierte Bilder und 512 Zeitpunkte. Die Limits dienen dem lokalen Speicher- und Ressourcenmanagement. Das Dateiformat ist nicht öffentlich von Apple als vollständiger Standard für dynamische Wallpaper spezifiziert. Unbekannte proprietäre Varianten, DRM, reine Videosequenzen und externe Datenreferenzen werden nicht zugesichert.
 

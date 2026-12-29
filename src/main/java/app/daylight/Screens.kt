@@ -27,7 +27,7 @@ import java.util.Locale
             .windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom=8.dp)) {
             if (vm.busy || paper == null) Welcome(vm.busy,choose,vm::cancel)
             else key(paper.folder,preview != null) {
-                Detail(paper,preview != null,vm.active,vm::back,choose,activate)
+                Detail(paper,preview != null,vm.active,vm::back,choose,activate,vm::stageCrop)
             }
         }
         if (vm.locating) AlertDialog(onDismissRequest={},confirmButton={},containerColor=MaterialTheme.colorScheme.surface,
@@ -67,7 +67,7 @@ import java.util.Locale
 }
 
 @Composable private fun ColumnScope.Detail(p: Paper, preview: Boolean, active: Boolean, back: ()->Unit,
-                                            choose: ()->Unit, activate: ()->Unit) {
+                                            choose: ()->Unit, activate: ()->Unit, saveCrop: (Crop)->Unit) {
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val visible = lifecycle.isAtLeast(Lifecycle.State.STARTED)
@@ -88,21 +88,34 @@ import java.util.Locale
     val instant = if (minute < 0) now else now.withHour(minute/60).withMinute(minute%60).withSecond(0)
     val index = remember(p,instant,night) { p.schedule.select(instant,night,p.place) }
     val pair = p.schedule.mode == Mode.APPEARANCE
-    if (preview) {
-        Row(Modifier.fillMaxWidth().heightIn(min=60.dp).padding(horizontal=12.dp),
-            verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+    var editIndex by rememberSaveable { mutableIntStateOf(-1) }
+    if (editIndex >= 0) {
+        if (visible) CropEditor(p.image(editIndex),p.crop,{ editIndex = -1 }) {
+            editIndex = -1
+            saveCrop(it)
+        }
+        return
+    }
+    Row(Modifier.fillMaxWidth().heightIn(min=60.dp).padding(start=if(preview)12.dp else 24.dp,end=12.dp),
+        verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
+        if (preview) {
             val label = words("Back","Zurück")
             IconButton(back,Modifier.semantics { contentDescription=label }) { Glyph("back") }
-            Copy(words("Preview","Vorschau"),20,true)
-        }
-    } else Copy(words("Your wallpaper","Dein Wallpaper"),26,true,modifier=Modifier.padding(24.dp,16.dp,24.dp,4.dp))
+            Copy(words("Preview","Vorschau"),20,true,modifier=Modifier.weight(1f))
+        } else Copy(words("Your wallpaper","Dein Wallpaper"),26,true,modifier=Modifier.weight(1f))
+        val cropLabel = words("Adjust crop","Bildausschnitt wählen")
+        IconButton({ editIndex=index },Modifier.semantics { contentDescription=cropLabel }) { Glyph("crop") }
+    }
 
     BoxWithConstraints(Modifier.weight(1f).padding(start=24.dp,end=24.dp,top=16.dp)) {
         val short = maxHeight < 450.dp || LocalDensity.current.fontScale > 1.45f || p.title.length > 32
         val area = if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier
         Column(area.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             val bounds = if(short) Modifier.height((this@BoxWithConstraints.maxHeight*.45f).coerceAtLeast(150.dp)) else Modifier.weight(1f)
-            if (visible) Photo(p.image(index),bounds.fillMaxWidth()) else Spacer(bounds.fillMaxWidth())
+            Box(bounds.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                val frame = if(p.crop == Crop()) Modifier.fillMaxSize() else Modifier.aspectRatio(displayAspect())
+                if (visible) Photo(p.image(index),frame,p.crop)
+            }
             Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     Copy(p.title,26,true,modifier=Modifier.weight(1f))

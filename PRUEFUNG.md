@@ -1,4 +1,34 @@
-# Prüfprotokoll Daylight 1.0
+# Prüfprotokoll Daylight 1.2
+
+Paket app.daylight, versionCode 3, minSdk 29, targetSdk 35. Release-Build, APK-Signatur v3 und ZIP-Integrität erfolgreich geprüft. Zertifikat wie in 1.0.
+
+SHA-256 der APK `c538056ccf39c609ded74814995e89fb5ea9c72a8f4107052d687e3607ce53c6`
+
+## Cloud-Tests
+
+25 von 25 Tests bestanden, keine übersprungen. Gradle testDebugUnitTest, assembleDebugAndroidTest und assembleRelease erfolgreich. Die XML-Berichte dokumentieren die Einzeltests.
+
+- 50.000 simulierte Kombinationen aus Verschieben, Zoom und Bildformat blieben innerhalb der Bildgrenzen. Weitere Prüfungen decken den Zoom-Anker, Randpositionen und die dekodierten Farben links und rechts ab.
+- Die Speicherlogik las Altdaten ohne Ausschnitt, behielt beim Abbruch das bisherige Motiv und lud nach Bestätigung die geänderten Werte. 10.000 wiederholte Zugriffe nutzten das bereits gelesene Objekt.
+- Robolectric mit nativer Grafik unter API 34 renderte die Compose-Ansichten in 360 × 800 und 412 × 915. Screenshots zeigen die Vorschau, den Editor vor und nach der Anpassung sowie das aktive Motiv. Vier Masken des adaptiven Symbols wurden auf schwarze Ränder und weißen Vordergrund geprüft. Android kann thematische Symbole einfärben.
+
+## Leistungswerte und Grenzen
+
+| Simulation | Minutenprüfungen in 1.0 | Geplante Prüfungen in 1.2 |
+|---|---:|---:|
+| Sonnenstand mit 16 Bildern | 34.560 | 4.326 |
+| Sonnenstand mit 48 Bildern | 34.560 | 13.192 |
+| Normaler Tag mit zwei festen Wechseln | 1.440 | 2 |
+
+Die Sonnenstandsentscheidung stimmte an den geprüften Minutengrenzen mit dem minütlichen Vergleich überein. Für feste Wechsel wurden 28.830 Minuten einschließlich Zeitumstellungen geprüft. Die Zahlen messen die Häufigkeit der Zeitplanprüfung. Sie erlauben keine direkte Aussage über die Akkulaufzeit.
+
+Beim Testbild mit 2040 × 3000 Pixeln belegte die dekodierte Bitmap für 1080 × 2400 Pixel 10.368.000 statt 24.480.000 Byte bei vollständiger Dekodierung. Das entspricht rund 58 % weniger Speicher für diese Bitmap. Temporäre Decoderpuffer und der übrige Prozess sind darin nicht enthalten.
+
+Ein Android-Gerät stand in der Cloud nicht zur Verfügung. Die Instrumentierungstests wurden gebaut. Offen bleiben ihre Ausführung, HEIC-Hardwaredekodierung, Systemdialog und Launcher-Zoom, echte Mehrfingergesten, Wiederanlauf nach Prozessende und Langzeitmessungen auf einem Pixel.
+
+---
+
+# Archiv der Prüfung von Daylight 1.0
 
 ## Eingabedateien
 

@@ -2,6 +2,8 @@ package app.daylight
 
 import android.graphics.*
 import android.os.Looper
+import android.os.SystemClock
+import android.view.MotionEvent
 import androidx.lifecycle.ViewModelProvider
 import java.io.File
 import java.time.Duration
@@ -36,7 +38,7 @@ class ScreenTest {
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
             Assert.assertTrue(bitmap.width >= 360)
             Assert.assertNotEquals(bitmap.getPixel(10,100),bitmap.getPixel(bitmap.width/2,bitmap.height/3))
-            if(name != "welcome") {
+            if(name == "preview" || name == "active") {
                 Assert.assertNotEquals("View still shows welcome", bitmap.getPixel(8,108),bitmap.getPixel(48,108))
                 val sky = bitmap.getPixel(48,180)
                 val sand = bitmap.getPixel(48,bitmap.height/2)
@@ -54,6 +56,36 @@ class ScreenTest {
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
         Thread.sleep(250)
         screenshot("preview")
+        fun drag(x: Float, y: Float, endX: Float, endY: Float) {
+            val t = SystemClock.uptimeMillis()
+            fun event(action: Int, f: Float) {
+                val e = MotionEvent.obtain(t,t+(f*180).toLong(),action,x+(endX-x)*f,y+(endY-y)*f,0)
+                root.dispatchTouchEvent(e)
+                e.recycle()
+            }
+            event(MotionEvent.ACTION_DOWN,0f)
+            if (x != endX || y != endY) for(i in 1..8) event(MotionEvent.ACTION_MOVE,i/8f)
+            event(MotionEvent.ACTION_UP,1f)
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(120))
+        }
+        val w = root.width.toFloat()
+        val h = root.height.toFloat()
+        drag(w-36,30f,w-36,30f)
+        screenshot("editor")
+        drag(w*.5f,h*.38f,w*.34f,h*.38f)
+        drag(w*.2f,h-100f,w*.55f,h-100f)
+        screenshot("adjusted")
+        drag(w/2,h-36,w/2,h-36)
+        Assert.assertTrue("Pan changes the center",vm.preview!!.crop.cx > .5f)
+        Assert.assertTrue("Slider zoom",vm.preview!!.crop.zoom > 1f)
+        Assert.assertEquals(vm.preview,vm.store.get("preview"))
+        screenshot("framed")
+        drag(w-36,30f,w-36,30f)
+        val before = vm.preview
+        drag(w*.5f,h*.38f,w*.65f,h*.38f)
+        activity.onBackPressedDispatcher.onBackPressed()
+        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
+        Assert.assertEquals(before,vm.preview)
         vm.current = testPaper
         vm.preview = null
         vm.active = true

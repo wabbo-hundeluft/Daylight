@@ -14,11 +14,14 @@ import java.io.*
 import java.util.UUID
 import kotlin.math.*
 
-data class Paper(val folder: File, val title: String, val schedule: Schedule, val place: Place? = null) {
+data class Paper(val folder: File, val title: String, val schedule: Schedule, val place: Place? = null, val crop: Crop = Crop()) {
     fun image(i: Int) = File(folder, "$i.jpg")
     fun encode(): String = JSONObject().apply {
         put("id",folder.name)
         put("title",title)
+        put("zoom",crop.zoom.toDouble())
+        put("cx",crop.cx.toDouble())
+        put("cy",crop.cy.toDouble())
         put("mode",schedule.mode.name)
         put("light",schedule.light)
         put("dark",schedule.dark)
@@ -37,7 +40,8 @@ data class Paper(val folder: File, val title: String, val schedule: Schedule, va
             val s = Schedule(Mode.valueOf(getString("mode")),keys,
                 optInt("light",-1).takeIf { it >= 0 },optInt("dark",-1).takeIf { it >= 0 })
             Paper(File(root, getString("id")),getString("title"),s,
-                if (has("lat")) Place(getDouble("lat"),getDouble("lon")) else null)
+                if (has("lat")) Place(getDouble("lat"),getDouble("lon")) else null,
+                Crop(optDouble("zoom",1.0).toFloat(),optDouble("cx",0.5).toFloat(),optDouble("cy",0.5).toFloat()))
         }
     }
 }
@@ -173,12 +177,11 @@ class Storage(private val ctx: Context) {
                 val w = info.size.width
                 val h = info.size.height
                 require(w.toLong()*h in 1..120_000_000L)
-                val scale = min(1.0,limit.toDouble()/h)
+                // Preserve both edges for later reframing. Bound peak import memory.
+                val scale = minOf(1.0,limit.toDouble()/h,sqrt(12_000_000.0/w/h))
                 val width = (w*scale).roundToInt().coerceAtLeast(1)
                 val height = (h*scale).roundToInt().coerceAtLeast(1)
                 d.setTargetSize(width,height)
-                val crop = min(width,(height*.68).roundToInt().coerceAtLeast(1))
-                d.setCrop(Rect((width-crop)/2,0,(width-crop)/2+crop,height))
                 d.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
             }
         } catch (e: Exception) {

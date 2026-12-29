@@ -90,4 +90,39 @@ class RuntimeTest {
         storage.discard()
         assertNull(storage.get("preview"))
     }
+
+    @Test fun previousVersionAndReactivation() {
+        val store = Storage(app)
+        val original = Paper(File(app.filesDir,"pictures/old"),"A",Schedule(Mode.APPEARANCE,emptyList(),0,1))
+        val legacy = org.json.JSONObject(original.encode()).apply {
+            remove("zoom"); remove("cx"); remove("cy")
+        }
+        store.prefs.edit().putString("current",legacy.toString()).commit()
+        assertEquals(original,store.get("current"))
+        val adjusted = original.copy(crop=Crop(2.5f,.72f,.28f))
+        store.stage(adjusted)
+        store.begin(adjusted)
+        store.finish(false)
+        assertEquals(original,Storage(app).get("current"))
+        store.begin(adjusted)
+        store.finish(true)
+        assertEquals(adjusted,Storage(app).get("current"))
+    }
+
+    @Test fun decodeDifferentSelections() {
+        val src = File(app.cacheDir,"pan.jpg")
+        val photo = Bitmap.createBitmap(2000,1000,Bitmap.Config.ARGB_8888)
+        val c = Canvas(photo)
+        c.drawColor(Color.BLUE)
+        c.drawRect(0f,0f,1000f,1000f,Paint().apply { color=Color.RED })
+        src.outputStream().use { photo.compress(Bitmap.CompressFormat.JPEG,94,it) }
+        photo.recycle()
+        for(x in listOf(.12f,.88f)) {
+            val part = FrameDecoder.load(src,180,360,4_600_000,Crop(1.5f,x,.5f))!!
+            val color = part.getPixel(part.width/2,part.height/2)
+            assertTrue(if (x<.5f) Color.red(color)>240 else Color.blue(color)>240)
+            part.recycle()
+        }
+        src.delete()
+    }
 }
