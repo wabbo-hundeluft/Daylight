@@ -1,3 +1,23 @@
+# Prüfprotokoll Daylight 1.4
+
+Paket app.daylight, versionCode 5, minSdk 29, targetSdk 35. Das Update trägt dasselbe Zertifikat wie 1.3. Prüfsumme der APK im Prüfarchiv.
+
+## Cloud-Prüfung
+
+Release-Build und Release-Lint erfolgreich. Die APK wurde mit apksigner und zipalign geprüft. Die 32 automatisierten Tests liefen ohne Fehler oder übersprungene Fälle. Das Archiv enthält die XML-Ergebnisse und die neu gerenderten Ansichten. Die Abbildungen nutzen ein Testmotiv in mehreren Ausschnitten.
+
+- Robolectric auf API 34 mit nativer Grafik zeigt die helle englische und die dunkle deutsche Oberfläche. Der Test betätigt den Zeitregler, kontrolliert die Haptikanforderung und prüft, dass der Ausschnitt unverändert bleibt.
+- Der Test öffnet die Sammlung über „Wallpaper wechseln“, prüft vier Zeilen und den neutralen Import-Button. Er wählt ein Motiv aus und kehrt zurück. Die Speicherprüfung schützt das aktuelle Set beim Entfernen anderer Einträge.
+- Eine Sequenz von 116 Frames zeigt die Importanimation mit simuliertem Fortschritt. Der Test mit deaktivierten Animationen ergibt zwei identische Importansichten bei gleichem Fortschritt. Das Video ist keine Messung der tatsächlichen Bildrate.
+- Die Android-Vollbildvorschau nutzt weiterhin die Gestenlogik von 1.3. Synthetische Touch-Ereignisse prüfen Verschieben, Zwei-Finger-Zoom, Verwerfen und Bestätigen. Der App-Editor und dessen Zoomregler wurden entfernt.
+- Format-, Geometrie-, Decoder-, Zeitplan-, Countdown-, Symbol- und Akkulogiktests liefen erneut. Die Instrumentierungstests wurden gebaut.
+
+## Grenzen
+
+Kein Android-Gerät war in der Cloud verbunden. Weiterhin offen sind Installation und Update auf dem Gerät, tatsächliche Gestenweitergabe durch den Systemdialog, HEIC-Hardwaredecoder, subjektive Haptik und Langzeitakkuverbrauch. Die folgenden Protokolle beschreiben frühere Versionen.
+
+---
+
 # Prüfprotokoll Daylight 1.3
 
 Paket app.daylight, versionCode 4, minSdk 29, targetSdk 35. Lokaler Release-Build, Lint für das Release, APK-Signatur, 16-KiB-Zipalign und Archivintegrität geprüft. Der Signaturschlüssel ist derselbe wie bei 1.2. Die Datei Daylight-1.3.apk.sha256 im Prüfarchiv enthält die Prüfsumme.

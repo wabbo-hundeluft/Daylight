@@ -22,8 +22,8 @@ import kotlinx.coroutines.*
         dragHandle={ BottomSheetDefaults.DragHandle() },shape=RoundedCornerShape(topStart=28.dp,topEnd=28.dp),
         sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
         Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).animateContentSize(tween(265,easing=glide)).padding(start=24.dp,end=24.dp,bottom=24.dp),
-            verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            if(issue==null) Sky(false,42) else Glyph("error",32)
+            verticalArrangement=Arrangement.spacedBy(18.dp)) {
+
             when {
                 issue != null -> {
                     val (title,message) = when(issue) {
@@ -56,7 +56,6 @@ import kotlinx.coroutines.*
                         Issue.ACTIVATION -> Action(words("Try again","Erneut versuchen")) { dismiss();activate() }
                         else -> Action(words("Choose another file","Andere Datei auswählen")) { dismiss();choose() }
                     }
-                    if(issue != Issue.UNSUPPORTED) Action(words("Back","Zurück"),true,dismiss)
                 }
                 panel == Panel.SUN -> {
                     Copy(words("Follow the sun","Dein Wallpaper folgt der Sonne"),26,true)
@@ -86,7 +85,7 @@ import kotlinx.coroutines.*
     }
     Copy(words("Choose your city","Stadt auswählen"),26,true)
     Copy(words("A nearby city is enough. Results are stored offline.","Eine Stadt in deiner Nähe genügt. Die Liste ist offline verfügbar."),color=muted)
-    OutlinedTextField(query,{ query=it.take(80) },Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(18.dp),
+    OutlinedTextField(query,{ query=it.take(80) },Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(12.dp),
         label={ Copy(words("City","Stadt")) })
     for (row in matches) {
         val place = Place(row[2].toDouble(),row[3].toDouble())

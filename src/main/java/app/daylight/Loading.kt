@@ -89,14 +89,7 @@ import kotlin.math.*
 @Composable internal fun LoadingStatus(done:Int,total:Int) {
     Copy(words("Preparing your wallpaper","Dein Wallpaper entsteht"),26,true,center=true,
         modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite })
-    Spacer(Modifier.height(10.dp))
+    Spacer(Modifier.height(16.dp))
     Copy(if(total==0) words("Reading the file…","Datei wird gelesen …")
-        else words("$done of $total images ready","$done von $total Bildern fertig"),14,color=muted,center=true)
-    val fraction=if(total==0) 0f else done.toFloat()/total
-    val progress=animateFloatAsState(fraction,tween(260,easing=glide),label="Prepared frames")
-    if(total>0) Box(Modifier.padding(top=16.dp).width(180.dp).height(5.dp).clip(CircleShape)
-        .progressSemantics(fraction).background(MaterialTheme.colorScheme.surfaceVariant)) {
-        val color=primary
-        Canvas(Modifier.fillMaxSize()) { drawRect(color,size=size.copy(width=size.width*progress.value)) }
-    }
+        else words("$done of $total images ready","$done von $total Bildern fertig"),16,color=muted,center=true)
 }

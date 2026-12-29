@@ -29,13 +29,13 @@ private data class Page(val paper:Paper?,val preview:Boolean,val busy:Boolean,va
         val gallery=!vm.busy && preview==null && vm.collection.isNotEmpty() && (vm.gallery || vm.current==null)
         BackHandler(vm.busy || preview != null || (vm.gallery && vm.current!=null)) { vm.back() }
         Box(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background)
-            .windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom=12.dp)) {
+            .windowInsetsPadding(WindowInsets.safeDrawing).padding(bottom=20.dp)) {
             Scene(Page(if(vm.busy) null else paper,preview!=null,vm.busy,gallery),
                 { Triple(it.paper?.folder,it.preview,it.busy to it.gallery) }) { page ->
                 Column(Modifier.fillMaxSize()) {
                     if(page.gallery) CollectionPage(vm,choose)
                     else if (page.paper == null) Welcome(page.busy,choose,vm::cancel,vm.progress)
-                    else Detail(page.paper,page.preview,vm.active,vm::back,choose,activate,vm::stageCrop,vm)
+                    else Detail(page.paper,page.preview,vm.active,vm::back,activate,vm)
                 }
             }
         }
@@ -54,23 +54,16 @@ private data class Page(val paper:Paper?,val preview:Boolean,val busy:Boolean,va
     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(24.dp),
         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center) {
         if (!large) {
-            Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(7.dp)) {
-                androidx.compose.material3.Icon(androidx.compose.ui.res.painterResource(R.drawable.daylight_mark),
-                    null,Modifier.size(42.dp),tint=ink)
-                Copy("Daylight",20,true)
-            }
-            Spacer(Modifier.height(24.dp))
             if(busy) LoadingArt() else Cards()
-            Spacer(Modifier.height(32.dp))
+            Spacer(Modifier.height(56.dp))
         }
         if (busy) {
             LoadingStatus(progress.first,progress.second)
         } else {
-            Copy(words("Your day in a wallpaper.",if(large)"Dein Tag in Bildern." else "Dein Tag als Wallpaper."),
-                32,true,center=true,modifier=Modifier.padding(horizontal=8.dp))
-            Spacer(Modifier.height(12.dp))
-            Copy(words("Import a dynamic macOS wallpaper and watch it change with the light.","Importiere ein dynamisches macOS-Wallpaper. Es verändert sich im Lauf des Tages."),
-                color=muted,center=true,modifier=Modifier.padding(horizontal=8.dp))
+            Copy("Daylight",32,true,center=true)
+            Spacer(Modifier.height(16.dp))
+            Copy(words("Dynamic macOS wallpapers for Android.","Dynamische macOS-Wallpaper für Android."),
+                color=muted,center=true,modifier=Modifier.padding(horizontal=16.dp))
         }
     }
     Column(Modifier.padding(start=24.dp,end=24.dp,top=16.dp)) {
@@ -80,7 +73,7 @@ private data class Page(val paper:Paper?,val preview:Boolean,val busy:Boolean,va
 }
 
 @Composable private fun ColumnScope.Detail(p: Paper, preview: Boolean, active: Boolean, back: ()->Unit,
-                                            choose: ()->Unit, activate: ()->Unit, saveCrop: (Crop)->Unit,vm:Model) {
+                                            activate: ()->Unit,vm:Model) {
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
     val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
     val visible = lifecycle.isAtLeast(Lifecycle.State.STARTED)
@@ -102,90 +95,84 @@ private data class Page(val paper:Paper?,val preview:Boolean,val busy:Boolean,va
     val index = remember(p,instant,night) { p.schedule.select(instant,night,p.place) }
     val pair = p.schedule.mode == Mode.APPEARANCE
     if(preview) {
-        CropEditor(p.image(index),p.crop,visible,back,{ saveCrop(it); activate() }) {
-            if (pair) BoxWithConstraints(Modifier.fillMaxWidth().padding(horizontal=8.dp)
-                .background(MaterialTheme.colorScheme.surfaceVariant,CircleShape).padding(4.dp)) {
-                val half = maxWidth/2
-                val dx = animateDpAsState(if(night) half else 0.dp,spring(.9f,480f),label="Appearance")
-                Box(Modifier.matchParentSize().offset { IntOffset(dx.value.roundToPx(),0) }) {
-                    Box(Modifier.width(half).fillMaxHeight().shadow(2.dp,CircleShape).background(MaterialTheme.colorScheme.surface,CircleShape))
-                }
-                val tap = touch()
-                Row {
-                    listOf(words("Light","Hell"),words("Dark","Dunkel")).forEachIndexed { i,label ->
-                        val checked = (i==1) == night
-                        Row(Modifier.weight(1f).heightIn(min=48.dp).clip(CircleShape)
-                            .semantics { selected=checked }.clickable { if(!checked) { tap();appearance=i } },
-                            horizontalArrangement=Arrangement.spacedBy(6.dp,Alignment.CenterHorizontally),
-                            verticalAlignment=Alignment.CenterVertically) {
-                            Sky(i==1,20)
-                            Copy(label,14,checked)
-                        }
-                    }
-                }
-            } else Timeline(instant.hour*60+instant.minute) { minute=it }
-
-        }
-        return
-    }
-
-    Row(Modifier.fillMaxWidth().heightIn(min=62.dp).padding(horizontal=24.dp),
-        verticalAlignment=Alignment.CenterVertically) {
-        Copy(words("Your wallpaper","Dein Wallpaper"),26,true)
-    }
-    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal=16.dp)) {
-        val short = maxHeight < 455.dp || LocalDensity.current.fontScale > 1.45f || p.title.length > 32
-        val area = if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier
-        Column(area.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            val bounds = if(short) Modifier.height(210.dp) else Modifier.weight(1f)
-            val tap=touch()
-            val edit=words("Adjust wallpaper","Wallpaper anpassen")
-            Box(bounds.fillMaxWidth().clickable(onClickLabel=edit) { tap();saveCrop(p.crop) },contentAlignment=Alignment.Center) {
-                val frame = if(p.crop == Crop()) Modifier.fillMaxSize() else Modifier.aspectRatio(displayAspect())
-                if (visible) Photo(p.image(index),frame,p.crop)
-            }
-            Column(Modifier.padding(horizontal=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-                Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    Copy(p.title,26,true,modifier=Modifier.weight(1f))
-                    if (active) {
-                        Row(Modifier.background(MaterialTheme.colorScheme.surfaceVariant,CircleShape)
-                            .padding(horizontal=10.dp,vertical=5.dp),verticalAlignment=Alignment.CenterVertically,
-                            horizontalArrangement=Arrangement.spacedBy(5.dp)) {
-                            Glyph("check",16)
-                            Copy(words("Active","Aktiv"),13,true,modifier=Modifier.semantics { liveRegion=LiveRegionMode.Polite })
-                        }
-                    }
-                }
-                if(active && !pair) NextChange(p,visible,index) else Copy(when {
-                    !active -> words("No longer active on this device.","Auf diesem Gerät nicht mehr aktiv.")
-                    pair -> words("Follows your system theme.","Folgt dem Systemdesign.")
-                    else -> words("Changes automatically throughout the day.","Passt sich automatisch dem Tagesverlauf an.")
-                },14,color=muted)
-            }
-            if(vm.collection.isNotEmpty()) LibraryStrip(vm)
+        Row(Modifier.fillMaxWidth().heightIn(min=68.dp).padding(horizontal=12.dp),
+            verticalAlignment=Alignment.CenterVertically) {
+            RoundAction("back",words("Back","Zurück"),back)
+            Copy(words("Preview","Vorschau"),18,true,center=true,modifier=Modifier.weight(1f))
+            Spacer(Modifier.width(48.dp))
         }
     }
-    ImportButton(choose)
+    BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal=24.dp)) {
+        val short=maxHeight<430.dp || LocalDensity.current.fontScale>1.45f || (!preview && p.title.length>32)
+        val height=maxHeight
+        val area=if(short) Modifier.verticalScroll(rememberScrollState()) else Modifier
+        Column(area.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
+            Spacer(Modifier.height(if(preview) 12.dp else 42.dp))
+            val bounds=if(short) Modifier.height((height*.58f).coerceIn(200.dp,390.dp)) else Modifier.weight(1f)
+            Box(bounds.fillMaxWidth(),contentAlignment=Alignment.Center) {
+                val frame=Modifier.aspectRatio(displayAspect()).shadow(10.dp,RoundedCornerShape(20.dp))
+                if(visible) Photo(p.image(index),frame,p.crop)
+            }
+            Spacer(Modifier.height(if(preview) 32.dp else 40.dp))
+            if(preview) {
+                if(pair) Appearance(night) { appearance=it }
+                else Timeline(instant.hour*60+instant.minute) { minute=it }
+            } else {
+                Copy(p.title,26,true,center=true)
+                Spacer(Modifier.height(10.dp))
+                if(active && !pair) NextChange(p,visible,index)
+                else Copy(if(active) words("Follows your system theme.","Folgt dem Systemdesign.")
+                    else words("No longer active on this device.","Auf diesem Gerät nicht mehr aktiv."),
+                    16,color=muted,center=true)
+            }
+            Spacer(Modifier.height(if(preview) 8.dp else 24.dp))
+        }
+    }
+    if(preview) Footer(words("Set wallpaper","Wallpaper festlegen"),activate)
+    else Footer(words("Switch wallpaper","Wallpaper wechseln")) { vm.gallery=true }
 }
 
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable private fun Timeline(minute: Int, change: (Int)->Unit) {
-    val label = words("Day preview","Tagesverlauf")
-    val time = String.format(Locale.ROOT,"%02d:%02d",minute/60,minute%60)
-    Column(Modifier.padding(horizontal=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)) {
-        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween,verticalAlignment=Alignment.CenterVertically) {
-            Copy(label,14,color=muted)
-            Copy(time,16,true)
+@Composable private fun Appearance(night:Boolean,change:(Int)->Unit) {
+    val tap=touch()
+    BoxWithConstraints(Modifier.widthIn(max=300.dp).fillMaxWidth()) {
+        val half=maxWidth/2
+        val dx=animateDpAsState(if(night) half else 0.dp,spring(.9f,480f),label="Appearance")
+        HorizontalDivider(Modifier.align(Alignment.BottomCenter),color=MaterialTheme.colorScheme.outline)
+        Box(Modifier.align(Alignment.BottomStart).offset { IntOffset(dx.value.roundToPx(),0) }
+            .width(half).height(2.dp).background(ink))
+        Row {
+            listOf(words("Light","Hell"),words("Dark","Dunkel")).forEachIndexed { i,label ->
+                val checked=(i==1)==night
+                Box(Modifier.weight(1f).heightIn(min=54.dp).semantics { selected=checked }
+                    .clickable { if(!checked) { tap();change(i) } },Alignment.Center) {
+                    Copy(label,16,checked,if(checked) ink else muted)
+                }
+            }
         }
+    }
+}
+
+@Composable private fun Timeline(minute:Int,change:(Int)->Unit) {
+    val label=words("Day preview","Tagesverlauf")
+    val time=String.format(Locale.ROOT,"%02d:%02d",minute/60,minute%60)
+    Column(horizontalAlignment=Alignment.CenterHorizontally) {
+        Copy(time,18,true)
         Row(verticalAlignment=Alignment.CenterVertically) {
-            val tick = ticks()
-            Sky(false)
-            Dial(minute.toFloat(),0f..1439f,Modifier.weight(1f).padding(horizontal=6.dp)
+            val tick=ticks()
+            Glyph("sun")
+            Dial(minute.toFloat(),0f..1439f,Modifier.weight(1f).padding(horizontal=10.dp)
                 .semantics { contentDescription=label; stateDescription=time }) {
                 tick(minute/60,it.toInt()/60)
                 change(it.toInt())
             }
-            Sky(true)
+            Glyph("moon")
         }
     }
+}
+
+@Composable internal fun displayAspect(): Float {
+    val root = LocalView.current.rootView
+    val configuration = LocalConfiguration.current
+    return if (root.width > 0 && root.height > 0) root.width.toFloat()/root.height
+        else configuration.screenWidthDp.toFloat()/configuration.screenHeightDp.coerceAtLeast(1)
 }

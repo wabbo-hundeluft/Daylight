@@ -43,11 +43,11 @@ class ScreenTest {
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
             Assert.assertTrue(bitmap.width >= 360)
             if(name=="collection") {
-                // Check both columns rather than the gutter at the center.
-                for(x in listOf(bitmap.width/4,bitmap.width*3/4))
-                    Assert.assertNotEquals(bitmap.getPixel(10,100),bitmap.getPixel(x,165))
-                val button=bitmap.getPixel(55,bitmap.height-40)
-                Assert.assertTrue(Color.red(button)>180 && Color.green(button)<60)
+                // Each item has a separate row, with the primary action fixed below.
+                for (y in listOf(146,266,386,506))
+                    Assert.assertNotEquals(bitmap.getPixel(10,y),bitmap.getPixel(54,y))
+                val button=bitmap.getPixel(55,bitmap.height-48)
+                Assert.assertTrue(Color.red(button)<75 && Color.red(button)==Color.green(button))
             } else Assert.assertNotEquals(bitmap.getPixel(10,100),bitmap.getPixel(bitmap.width/2,bitmap.height/3))
             if(name == "preview" || name == "active") {
                 val sky = bitmap.getPixel(bitmap.width/2,135)
@@ -67,7 +67,7 @@ class ScreenTest {
         for(i in s.indices) activity.resources.openRawResource(R.drawable.dunes).use { input ->
             testPaper.image(i).outputStream().use { input.copyTo(it) }
         }
-        vm.preview = testPaper
+        vm.open(testPaper)
         Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
         Thread.sleep(250)
         screenshot("preview")
@@ -90,14 +90,11 @@ class ScreenTest {
             return listOf(effect) + if(view is android.view.ViewGroup)
                 (0 until view.childCount).flatMap { feedback(view.getChildAt(it)) } else emptyList()
         }
-        drag(w*.5f,h*.38f,w*.34f,h*.38f)
-        drag(w*.28f,h-177f,w*.54f,h-177f)
-        screenshot("adjusted")
+        drag(w*.28f,h-132f,w*.72f,h-132f)
         Assert.assertTrue("Expected a soft tick "+feedback(root),
             android.view.HapticFeedbackConstants.SEGMENT_FREQUENT_TICK in feedback(root))
         drag(w/2,h-36,w/2,h-36)
-        Assert.assertTrue("Pan changes the center",vm.preview!!.crop.cx > .5f)
-        Assert.assertTrue("Slider zoom",vm.preview!!.crop.zoom > 1f)
+        Assert.assertEquals("Time scrubbing must preserve framing",testPaper.crop,vm.preview!!.crop)
         Assert.assertEquals(vm.preview,vm.store.get("preview"))
         Assert.assertTrue("Expected button haptic",android.view.HapticFeedbackConstants.VIRTUAL_KEY_RELEASE in feedback(root))
         vm.issue=null
@@ -117,10 +114,12 @@ class ScreenTest {
         vm.preview = null
         vm.active = true
         screenshot("active")
-        vm.gallery=true
+        Assert.assertFalse(vm.gallery)
+        drag(w/2,h-48,w/2,h-48)
+        Assert.assertTrue("Switch opens the library",vm.gallery)
         screenshot("collection")
         drag(80f,153f,80f,153f)
-        Assert.assertNotNull(vm.preview)
+        Assert.assertEquals(vm.collection.first(),vm.preview)
         vm.back()
         Assert.assertEquals(4,vm.store.library().size)
         controller.pause().stop().destroy()

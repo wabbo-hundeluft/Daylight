@@ -68,13 +68,6 @@ class Model(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    fun stageCrop(crop: Crop) {
-        val paper = preview ?: current ?: return
-        val updated = paper.copy(crop = crop)
-        store.stage(updated)
-        preview = updated
-    }
-
     fun cancel() { work?.cancel() }
     fun back() {
         when {

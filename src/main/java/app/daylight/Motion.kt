@@ -58,7 +58,7 @@ internal val glide = CubicBezierEasing(.2f,.78f,.24f,1f)
 
 @Composable internal fun Modifier.press(source: MutableInteractionSource): Modifier {
     val pressed by source.collectIsPressedAsState()
-    val scale = animateFloatAsState(if(pressed) .965f else 1f,
+    val scale = animateFloatAsState(if(pressed) .985f else 1f,
         if(pressed) tween(85) else spring(dampingRatio=.82f,stiffness=490f),label="Touch")
     return graphicsLayer { scaleX=scale.value;scaleY=scale.value }
 }
@@ -68,8 +68,7 @@ internal val glide = CubicBezierEasing(.2f,.78f,.24f,1f)
     val tap = touch()
     Box(Modifier.size(48.dp).press(source).semantics { contentDescription=label }
         .clickable(source,null,role=Role.Button) { tap(); click() },Alignment.Center) {
-        Box(Modifier.size(38.dp).shadow(3.dp,CircleShape).background(MaterialTheme.colorScheme.surface,CircleShape)
-            .border(.5.dp,ink.copy(alpha=.08f),CircleShape),Alignment.Center) { Glyph(name,20) }
+        Glyph(name,22)
     }
 }
 

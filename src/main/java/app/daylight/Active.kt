@@ -71,7 +71,7 @@ internal fun remaining(ms:Long,de:Boolean):String {
             now=ZonedDateTime.now()
         }
     }
-    Copy(label,14,true)
+    Copy(label,16,color=muted,center=true)
 }
 
 internal fun batteryNoticeNeeded(restricted:Boolean, exempt:Boolean, seen:Boolean) =

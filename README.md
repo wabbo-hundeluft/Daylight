@@ -1,4 +1,4 @@
-# Daylight 1.3 für Android
+# Daylight 1.4 für Android
 
 Native Offline-App für ein dynamisches macOS-Wallpaper. Die Oberfläche entwickelt das freigegebene [Kite-Design](https://kite.new/p/fi4s59q5fvvwc47m) weiter. [Gestaltung und Interaktion](GESTALTUNG.md) beschreibt Referenzen, Animation und Haptik. Daylight ist der lokale App-Name. Die App hat keine Internetberechtigung, keine Analysefunktion und keinen Hintergrund-Standortzugriff.
 
@@ -7,13 +7,13 @@ Native Offline-App für ein dynamisches macOS-Wallpaper. Die Oberfläche entwick
 1. Die signierte APK auf ein Gerät mit Android 10 oder neuer übertragen und über die Android-Dateiauswahl installieren. Android kann eine Freigabe für diese Installationsquelle verlangen.
 2. In Daylight eine lokale dynamische HEIC- oder HEIF-Datei auswählen. Der Android-Dateidialog kann zusätzlich Dokumentanbieter anzeigen, die selbst eine Verbindung benötigen.
 3. Die Vorschauzeit verschieben oder bei einem Erscheinungsbild-Paar zwischen Hell und Dunkel wechseln. Das ändert den aktiven Hintergrund nicht.
-4. Das Bild direkt in der Vorschau verschieben und mit zwei Fingern oder dem Regler zwischen 1× und 4× zoomen. „Wallpaper aktivieren“ antippen.
+4. „Wallpaper festlegen“ antippen.
 5. Bei einem Sonnenstandsmotiv einmalig den ungefähren Standort erlauben oder eine nahegelegene Stadt auswählen. Die Vorschau vor der Auswahl verwendet eine Modellposition in der aktuellen Zeitzone.
-6. In der Android-Vorschau kann man den Ausschnitt bei unterstützten Systemdialogen durch Ziehen und Zoomen weiter anpassen. Mit „Hintergrund festlegen“ bestätigen. Die angebotenen Ziele bestimmt das Gerät. Beim nächsten Öffnen zeigt Daylight den Dienststatus an.
+6. In der Android-Vollbildvorschau das Bild durch Ziehen verschieben und mit zwei Fingern zwischen 1× und 4× zoomen. Dafür muss der Android-Dialog Touch-Ereignisse an das Live-Wallpaper weiterreichen. Andernfalls bleibt der gespeicherte oder mittige Ausschnitt erhalten. Mit „Hintergrund festlegen“ bestätigen. Die angebotenen Ziele bestimmt das Gerät. Beim nächsten Öffnen zeigt Daylight den Dienststatus an.
 
-Auf der Startseite öffnet ein Tipp auf das große aktive Bild die interaktive Vorschau. Die Sammlung darunter lässt sich seitlich durchblättern. „Wallpaper wechseln“ zeigt alle gespeicherten Motive in einem Raster. Ohne aktives Set ist dieses Raster nach dem ersten Import die Startseite. „Wallpaper importieren“ bleibt unten erreichbar.
+„Wallpaper wechseln“ öffnet die Sammlung als Liste. Einen Eintrag antippen, um den Tagesverlauf zu prüfen. „Wallpaper importieren“ bleibt unten erreichbar. Um den vorhandenen Ausschnitt zu ändern, das aktuelle Motiv aus der Liste wählen und in Android erneut festlegen.
 
-Daylight bewahrt jeden abgeschlossenen Import als eigenständiges Set im privaten App-Speicher auf. Auch beim Abbrechen der Aktivierung bleibt das Set erhalten. Zum Entfernen im Raster das × antippen und bestätigen. Das zuletzt festgelegte Set ist geschützt. Der lokale Speicherbedarf wächst mit der Zahl und Größe der Sets. Beim Update übernimmt Daylight das vorhandene Set und die gespeicherte Vorschau. Durch frühere Versionen bereits entfernte Sets müssen neu importiert werden.
+Daylight bewahrt jeden abgeschlossenen Import als eigenständiges Set im privaten App-Speicher auf. Auch beim Abbrechen der Aktivierung bleibt das Set erhalten. Zum Entfernen eine Zeile gedrückt halten und bestätigen. Das zuletzt festgelegte Set ist geschützt. Der lokale Speicherbedarf wächst mit der Zahl und Größe der Sets. Beim Update übernimmt Daylight das vorhandene Set und die gespeicherte Vorschau. Durch frühere Versionen bereits entfernte Sets müssen neu importiert werden.
 
 Bei einem Update von 1.0 oder 1.1 sind die vorbereiteten Bilder bereits beschnitten. Für die volle Bildbreite die ursprüngliche HEIC-Datei einmal neu importieren.
 
@@ -40,8 +40,8 @@ Der letzte Befehl benötigt ein angeschlossenes Testgerät. Die Debug-APK liegt 
 | Schedule.kt | Trennt Zeit, Sonnenstand und Systemdarstellung. Bewahrt optionale ap-Zuordnungen und alte o-Werte. Die Vorschau benutzt denselben Auswahlcode wie die Engine. |
 | Storage.kt | Kopiert per Storage Access Framework, bereitet Bilder sequenziell auf und verwaltet die Sammlung und die Datensätze current, preview und pending. Ein bestätigter Ausschnitt wird gemeinsam mit current in den Sammlungseintrag übernommen. Die JPEG-Dateien werden dabei nicht dupliziert. |
 | MainActivity.kt | Verbindet ViewModel, Dateiauswahl, Android-Standort und ACTION_CHANGE_LIVE_WALLPAPER. |
-| Crop.kt, CropEditor.kt | Berechnen den sichtbaren Bereich und erlauben Ziehen, Zoomen und Zurücksetzen. |
-| Collection.kt | Horizontal scrollbare Sammlung und Rasteransicht mit festem Import-Button. Lädt die Vorschaubilder für sichtbare Kacheln bedarfsgerecht. |
+| Crop.kt | Berechnet den sichtbaren Bereich beim Zoomen und Verschieben. |
+| Collection.kt | Vertikale Sammlung mit festem Import-Button. Lädt die Vorschaubilder sichtbarer Zeilen bedarfsgerecht. |
 | Active.kt | Sichtbarer Countdown und einmaliger Hinweis zu einer expliziten Hintergrundbeschränkung. |
 | PreviewGesture.kt | Übersetzt weitergereichte Android-Touch-Ereignisse in Ausschnitte. Pro abgeschlossener Geste aktualisiert die Engine den vorgemerkten Datensatz. |
 | Loading.kt, Motion.kt | Eigene Importillustration, echte Fortschrittsanzeige, Übergänge und Haptik. |
@@ -53,7 +53,7 @@ Der letzte Befehl benötigt ein angeschlossenes Testgerät. Die Debug-APK liegt 
 
 Die Bildnummer der Apple-Zeitdaten ist der Index in der Folge sichtbarer Vollbilder. Eine HEIF-Kachel ist kein eigener Zeitpunkt. Für jedes referenzierte Bild setzt die App pitm in der temporären Kopie auf die zugehörige Item-ID. Dadurch kann Android über ImageDecoder jeweils ein einzelnes Hauptbild lesen. Die Originaldatei wird nicht umgeschrieben. Ein begrenzter zweiter Pfad nutzt MediaMetadataRetriever.getPrimaryImage. Das Verfahren ist auf die Android-HEIF-Codecs angewiesen. Ein nativer HEVC-Decoder wird nicht ausgeliefert.
 
-ImageDecoder skaliert auf maximal 1920 bis 3000 Pixel Höhe abhängig vom Display, begrenzt auf die Quellauflösung. Seit 1.2 bleibt das Seitenverhältnis beim Import erhalten. Das Zielbild ist auf etwa 12 Megapixel begrenzt und wird in sRGB als JPEG mit Qualität 94 gespeichert. Die zusätzliche Breite kann mehr lokalen Speicher beanspruchen. Der Editor arbeitet mit einem verkleinerten Übersichtsbild. Änderungen speichern nur Zoom und relativen Mittelpunkt für alle Tagesphasen zusammen. 1× füllt die Fläche vollständig. Die Bildränder begrenzen die Verschiebung. Bei starker Vergrößerung sinkt die sichtbare Detailauflösung. Ein anderes Seitenverhältnis der Android-Surface oder zusätzlicher Launcher-Zoom kann den sichtbaren Bereich verändern. HDR und Farbräume außerhalb sRGB bleiben nicht vollständig erhalten. Die Engine verarbeitet nach der Einrichtung keine HEIC-Dateien mehr. Der temporäre Container wird entfernt.
+ImageDecoder skaliert auf maximal 1920 bis 3000 Pixel Höhe abhängig vom Display, begrenzt auf die Quellauflösung. Seit 1.2 bleibt das Seitenverhältnis beim Import erhalten. Das Zielbild ist auf etwa 12 Megapixel begrenzt und wird in sRGB als JPEG mit Qualität 94 gespeichert. Die zusätzliche Breite kann mehr lokalen Speicher beanspruchen. Die Android-Vollbildvorschau arbeitet mit einem verkleinerten Übersichtsbild. Änderungen speichern nur Zoom und relativen Mittelpunkt für alle Tagesphasen zusammen. 1× füllt die Fläche vollständig. Die Bildränder begrenzen die Verschiebung. Bei starker Vergrößerung sinkt die sichtbare Detailauflösung. Ein anderes Seitenverhältnis der Android-Surface oder zusätzlicher Launcher-Zoom kann den sichtbaren Bereich verändern. HDR und Farbräume außerhalb sRGB bleiben nicht vollständig erhalten. Die Engine verarbeitet nach der Einrichtung keine HEIC-Dateien mehr. Der temporäre Container wird entfernt.
 
 Schutzgrenzen umfassen 1 GiB Eingabedaten, 2 MB XMP, höchstens 96 referenzierte Bilder und 512 Zeitpunkte. Die Limits dienen dem lokalen Speicher- und Ressourcenmanagement. Das Dateiformat ist nicht öffentlich von Apple als vollständiger Standard für dynamische Wallpaper spezifiziert. Unbekannte proprietäre Varianten, DRM, reine Videosequenzen und externe Datenreferenzen werden nicht zugesichert.
 
