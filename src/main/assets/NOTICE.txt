@@ -1,0 +1,16 @@
+Daylight
+
+Kotlin, Kotlin Coroutines (JetBrains), AndroidX / Jetpack Compose (The Android
+Open Source Project), commons-suncalc (Richard Körber, https://shredzone.org)
+are used under Apache License 2.0. See Apache-2.0.txt and bundled META-INF notices.
+
+DM Sans, Copyright 2014 The DM Sans Project Authors, SIL OFL 1.1. See OFL.txt.
+
+Intro illustration and thumbnail use a photograph by Aleksander Stypczynski
+https://unsplash.com/photos/f2DdPls2xHg under https://unsplash.com/license
+The night illustration applies a color matrix at runtime.
+
+Offline city data © GeoNames, https://www.geonames.org/
+https://download.geonames.org/export/dump/cities15000.zip
+CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
+Modified by selecting name, country, latitude, longitude and sorting by population.

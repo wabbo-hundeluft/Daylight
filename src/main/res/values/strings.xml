@@ -1,0 +1,8 @@
+<resources>
+    <style name="Daylight" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:windowLightStatusBar">true</item>
+        <item name="android:windowBackground">@android:color/white</item>
+    </style>
+    <string name="open_app">Import a wallpaper in Daylight</string>
+    <string name="description">Follows the light throughout the day.</string>
+</resources>

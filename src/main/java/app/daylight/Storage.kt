@@ -1,0 +1,164 @@
+package app.daylight
+
+import android.app.WallpaperManager
+import android.content.Context
+import android.content.res.Configuration
+import android.graphics.*
+import android.media.MediaMetadataRetriever
+import android.net.Uri
+import android.provider.OpenableColumns
+import kotlinx.coroutines.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.*
+import java.util.UUID
+import kotlin.math.*
+
+data class Paper(val folder: File, val title: String, val schedule: Schedule, val place: Place? = null) {
+    fun image(i: Int) = File(folder, "$i.jpg")
+    fun encode(): String = JSONObject().apply {
+        put("id",folder.name)
+        put("title",title)
+        put("mode",schedule.mode.name)
+        put("light",schedule.light)
+        put("dark",schedule.dark)
+        put("keys",JSONArray().apply {
+            schedule.keys.forEach { put(JSONArray(listOf(it.index,it.value,it.azimuth))) }
+        })
+        place?.let { put("lat",it.lat); put("lon",it.lon) }
+    }.toString()
+
+    companion object {
+        fun decode(root: File, raw: String): Paper = with(JSONObject(raw)) {
+            val data = getJSONArray("keys")
+            val keys = List(data.length()) { i ->
+                with(data.getJSONArray(i)) { Key(getInt(0),getDouble(1),getDouble(2)) }
+            }
+            val s = Schedule(Mode.valueOf(getString("mode")),keys,
+                optInt("light",-1).takeIf { it >= 0 },optInt("dark",-1).takeIf { it >= 0 })
+            Paper(File(root, getString("id")),getString("title"),s,
+                if (has("lat")) Place(getDouble("lat"),getDouble("lon")) else null)
+        }
+    }
+}
+
+fun Context.nightMode() = resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+
+class Storage(private val ctx: Context) {
+    private val root = File(ctx.filesDir,"pictures").apply { mkdirs() }
+    val prefs = ctx.getSharedPreferences("paper",Context.MODE_PRIVATE)
+    val manager get() = WallpaperManager.getInstance(ctx)
+    fun active(): Boolean = runCatching {
+        manager.wallpaperInfo?.packageName == ctx.packageName ||
+            (android.os.Build.VERSION.SDK_INT >= 34 &&
+                manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK)?.packageName == ctx.packageName)
+    }.getOrDefault(false)
+
+    fun get(key: String) = prefs.getString(key,null)?.let {
+        runCatching { Paper.decode(root,it) }.getOrNull()
+    }
+    fun stage(p: Paper) {
+        prefs.edit().putString("preview",p.encode()).apply()
+    }
+    fun finish(confirmed: Boolean) {
+        val temp = get("pending")
+        val edit = prefs.edit().remove("pending")
+        if (confirmed && temp != null) {
+            edit.putString("current",temp.encode()).remove("preview")
+        }
+        edit.apply()
+        if (confirmed) clean()
+    }
+    fun discard() {
+        prefs.edit().remove("preview").remove("pending").apply()
+        clean()
+    }
+    fun clean() {
+        val keep = listOf("current","pending","preview").mapNotNull { get(it)?.folder }
+        root.listFiles()?.filterNot { it in keep }?.forEach { it.deleteRecursively() }
+    }
+
+    suspend fun prepare(uri: Uri): Paper = withContext(Dispatchers.IO) {
+        val dir = File(root,UUID.randomUUID().toString())
+        val copy = File(dir,"source.heic")
+        val resolver = ctx.contentResolver
+        var success = false
+        try {
+            if (!dir.mkdir()) throw Problem(Issue.STORAGE)
+            val title = runCatching {
+                resolver.query(uri,arrayOf(OpenableColumns.DISPLAY_NAME),null,null,null)?.use {
+                    if (it.moveToFirst()) it.getString(0) else null
+                }
+            }.getOrNull()?.substringBeforeLast('.')?.trim()?.take(128).orEmpty().ifBlank { "Wallpaper" }
+            resolver.openInputStream(uri)?.use { input ->
+                copy.outputStream().use { out ->
+                    val buf = ByteArray(128*1024)
+                    var size = 0L
+                    while (true) {
+                        ensureActive()
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        if (size % (4*1024*1024) < buf.size && dir.usableSpace < 32L*1024*1024)
+                            throw Problem(Issue.STORAGE)
+                        size += n
+                        if (size > 1024L*1024*1024) throw Problem(Issue.STORAGE)
+                        out.write(buf,0,n)
+                    }
+                }
+            } ?: throw Problem(Issue.DAMAGED)
+            val container = Heif.inspect(copy)
+            val paper = Paper(dir,title,container.schedule)
+            for (index in paper.schedule.indices) {
+                ensureActive()
+                if (dir.usableSpace < 24L*1024*1024) throw Problem(Issue.STORAGE)
+                container.pointAt(copy,index)
+                val bitmap = decode(copy)
+                try {
+                    ensureActive()
+                    paper.image(index).outputStream().buffered().use {
+                        if (!bitmap.compress(Bitmap.CompressFormat.JPEG,94,it)) throw Problem(Issue.STORAGE)
+                    }
+                } finally { bitmap.recycle() }
+            }
+            success = true
+            paper
+        } catch (e: CancellationException) { throw e }
+        catch (e: Problem) { throw e }
+        catch (e: OutOfMemoryError) { throw Problem(Issue.DECODE) }
+        catch (e: Exception) {
+            throw Problem(if (dir.usableSpace < 24L*1024*1024) Issue.STORAGE else Issue.DAMAGED)
+        } finally {
+            copy.delete()
+            if (!success) dir.deleteRecursively()
+        }
+    }
+
+    private fun decode(copy: File): Bitmap {
+        val limit = ctx.resources.displayMetrics.let { max(it.widthPixels,it.heightPixels).coerceIn(1920,3000) }
+        return try {
+            ImageDecoder.decodeBitmap(ImageDecoder.createSource(copy)) { d, info, _ ->
+                d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE
+                val w = info.size.width
+                val h = info.size.height
+                require(w.toLong()*h in 1..120_000_000L)
+                val scale = min(1.0,limit.toDouble()/h)
+                val width = (w*scale).roundToInt().coerceAtLeast(1)
+                val height = (h*scale).roundToInt().coerceAtLeast(1)
+                d.setTargetSize(width,height)
+                val crop = min(width,(height*.68).roundToInt().coerceAtLeast(1))
+                d.setCrop(Rect((width-crop)/2,0,(width-crop)/2+crop,height))
+                d.setTargetColorSpace(ColorSpace.get(ColorSpace.Named.SRGB))
+            }
+        } catch (e: Exception) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(copy.path)
+                val w = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_IMAGE_WIDTH)?.toLongOrNull() ?: 0
+                val h = retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_IMAGE_HEIGHT)?.toLongOrNull() ?: 0
+                if (w !in 1..10000 || h !in 1..10000 || w*h > 18_000_000L) throw Problem(Issue.DECODE)
+                retriever.primaryImage ?: throw Problem(Issue.DECODE)
+            } catch (failure: Exception) { throw Problem(Issue.DECODE) }
+            finally { retriever.release() }
+        }
+    }
+}
