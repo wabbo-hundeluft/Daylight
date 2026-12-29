@@ -1,0 +1,40 @@
+# Prüfprotokoll Daylight 1.0
+
+## Eingabedateien
+
+Der Kotlin-Parser las fünf HEIF-Container. Als unabhängige Kontrolle wurde die jeweilige Bild-ID mit einem zweiten Decoder geprüft. Für die großen Dateien wurde die temporäre Kopie für jeden Zeitindex mit Container.pointAt umgestellt, anschließend mit libheif geöffnet und der primäre Bildinhalt dekodiert. Die IDs stimmten überein. Stichproben der Helligkeitskanäle ergaben 34 unterschiedliche Prüfsummen für die drei größeren Dateien.
+
+| Datei | Zuordnung | Ergebnis |
+|---|---|---|
+| Timewall time.heic | h24 und ap | Zwei unterschiedliche 512 × 512 Bilder, Wechsel um 12 und 0 Uhr |
+| Timewall sun.heic | solar und ap | Zwei unterschiedliche 512 × 512 Bilder, Sonnenposition für London |
+| [Appearance.heic](https://github.com/LAYTAT/macOS-Wallpapers/blob/HEAD/Appearance.heic) | apr | 2 Bilder mit 6016 × 6016 Pixeln, IDs 145 und 291 |
+| [Solar Gradients.heic](https://github.com/LAYTAT/macOS-Wallpapers/blob/HEAD/Solar%20Gradients.heic) | solar | 16 Bilder mit 5120 × 2880 Pixeln aus 977 Item-Einträgen |
+| [proof-of-concept.heic](https://github.com/mirkoschubert/dynamic-wallpapers/blob/HEAD/wallpapers/proof-of-concept/proof-of-concept.heic) | solar und ap | 16 Bilder mit 2880 × 1800 Pixeln |
+
+Die letzten drei Dateien wurden nur für die lokale Prüfung geladen. Die Zuordnung der Bild-IDs und die Lesbarkeit wurden auf Linux geprüft. Die Android-App enthält weder libheif noch diese Dateien. Der Test ersetzt keine Ausführung von ImageDecoder auf Android.
+
+## Grenzen der Prüfung
+
+- Android-Build und JVM-Tests laufen in der Cloud mit JDK 17. Robolectric verwendet native Android-Grafik auf dem Host. Betriebssystemleisten, Displayausschnitt und Herstellerdialoge können dort anders aussehen oder fehlen.
+- Der Test für die Transaktion prüft den Wechsel der privaten Referenzen bei Bestätigung und Ablehnung. Das tatsächliche Ergebnis eines Android-Systemdialogs hängt vom Gerät ab.
+- Die volle Plattformprüfung benötigt ein Android-Gerät mit Live-Wallpaper-Unterstützung. In der Build-Umgebung meldete adb devices kein Gerät. Hardwarebeschleunigte Android-Virtualisierung stand nicht zur Verfügung.
+- Die Sonnenstandsauswahl ist eine nachvollziehbare Annäherung. Es gibt keinen Vergleich aller Tageszeiten mit dem proprietären macOS-Algorithmus. Das alte Feld o wird erhalten, aber nicht als eigenständiger Zeitplan interpretiert.
+- Verbrauch von Arbeitsspeicher, Abwärme, Bildwechsel bei Standby und Akkuverbrauch sind noch nicht auf einem Pixel gemessen.
+
+## Release-Artefakt
+
+- Paket app.daylight, Version 1.0, minSdk 29, targetSdk 35.
+- assembleRelease einschließlich lintVitalRelease und assembleDebugAndroidTest erfolgreich gebaut.
+- apksigner verify bestätigt APK Signature Scheme v3. zipalign -P 16 -c 4 und die ZIP-Integritätsprüfung bestehen. Die ARM64-Bibliothek von AndroidX Graphics Path hat 16-KiB-ausgerichtete LOAD-Segmente.
+- Das ausgelieferte Paket enthält die Startillustration, Offline-Ortsdaten, DM Sans, Lizenzhinweise und keine HEIC-Testdateien. Es fordert ACCESS_COARSE_LOCATION an. INTERNET, ACCESS_FINE_LOCATION und ACCESS_BACKGROUND_LOCATION fehlen wie vorgesehen.
+- Zertifikat SHA-256 `4dd05c606e0f308482323755d367bfc628cce2bb3147922e65442be14151ea13`
+- APK SHA-256 `b1586dc6118959645a191a5f88f0bac0fb6efb4d7f2766d07997c38b956cd6e1`
+
+## Automatisierte Ergebnisse
+
+11 von 11 JVM- und Robolectric-Tests bestanden. Der abschließende Testlauf wurde mit Gradle im Offline-Modus ausgeführt. Die Testdateien für die zwei virtuellen Geräte verwenden getrennte JVMs, damit Androids Frame-Taktung zwischen den Konfigurationen unabhängig bleibt. Die Tests prüfen unter anderem, dass die Bildfläche beim Übergang vom Start zur Vorschau tatsächlich gefüllt wird.
+
+Visuell verglichen wurden Start, Vorschau und aktiver Zustand bei 412 × 915 dp auf Englisch in Light Mode sowie bei 360 × 800 dp auf Deutsch in Dark Mode. Die sechs Testaufnahmen verwenden die gebündelte Dünenfotografie als kontrolliertes Bildmaterial. Sie sind keine Aufnahmen eines physischen Android-Geräts.
+
+Die letzte Live-Abfrage des [freigegebenen Kite-Frames](https://kite.new/p/fi4s59q5fvvwc47m?page=530922ae-8cdc-449e-ba01-e75b64a0f9b4&node=1e9d59ef-b034-46f8-82c1-d888b6a149bf) wurde durch das Wochenkontingent abgelehnt. Referenz waren die zuvor über KiteDesign MCP ausgelesenen Layer, Tokens und Renderings. Die Startillustration verwendet anstelle der Apple-Motive ein lizenziertes Dünenfoto mit einer zweiten, abgedunkelten Darstellung.

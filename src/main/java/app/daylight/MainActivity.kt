@@ -56,9 +56,14 @@ class Model(app: Application) : AndroidViewModel(app) {
     }
 
     fun complete(ok: Boolean) {
-        if (store.get("pending") == null) return
+        if (store.get("pending") == null) {
+            active = store.active()
+            current = store.get("current")
+            preview = store.get("preview")
+            return
+        }
         active = store.active()
-        val accepted = active && (ok || !store.prefs.getBoolean("wasActive",true))
+        val accepted = store.confirmed(ok)
         store.finish(accepted)
         if (accepted) {
             current = store.get("current")
@@ -74,7 +79,10 @@ class MainActivity : ComponentActivity() {
         val ok = it.resultCode == RESULT_OK
         lifecycleScope.launch {
             // Some launchers bind the service just after reporting the result.
-            if (!vm.store.active()) delay(450)
+            for (attempt in 1..10) {
+                if (vm.store.confirmed(ok) || vm.store.get("pending") == null) break
+                delay(180)
+            }
             vm.complete(ok)
         }
     }
@@ -94,6 +102,9 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.active = vm.store.active()
+        if (vm.store.get("pending") != null && vm.store.confirmed(false)) vm.complete(false)
+        vm.current = vm.store.get("current")
+        vm.preview = vm.store.get("preview")
     }
 
     private fun choose() {
@@ -114,7 +125,7 @@ class MainActivity : ComponentActivity() {
                 vm.issue = Issue.UNSUPPORTED
                 return
             }
-            vm.store.prefs.edit().putString("pending",paper.encode()).putBoolean("wasActive",vm.store.active()).apply()
+            vm.store.begin(paper)
             apply.launch(Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER).putExtra(
                 WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,ComponentName(this,DayService::class.java)))
         } catch (_: Exception) {
@@ -132,6 +143,7 @@ class MainActivity : ComponentActivity() {
         activate()
     }
 
+    @Suppress("DEPRECATION")
     @SuppressLint("MissingPermission")
     private fun locate() {
         val lm = getSystemService(LocationManager::class.java)

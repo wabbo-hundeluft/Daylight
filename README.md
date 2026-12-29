@@ -1,0 +1,77 @@
+# Daylight für Android
+
+Native Offline-App für ein dynamisches macOS-Wallpaper. Die Oberfläche folgt dem freigegebenen [Kite-Design](https://kite.new/p/fi4s59q5fvvwc47m). Daylight ist der lokale App-Name. Die App hat keine Internetberechtigung, keine Analysefunktion und keinen Hintergrund-Standortzugriff.
+
+## Installation und Benutzung
+
+1. Die signierte APK auf ein Gerät mit Android 10 oder neuer übertragen und über die Android-Dateiauswahl installieren. Android kann eine Freigabe für diese Installationsquelle verlangen.
+2. In Daylight eine lokale dynamische HEIC- oder HEIF-Datei auswählen. Der Android-Dateidialog kann zusätzlich Dokumentanbieter anzeigen, die selbst eine Verbindung benötigen.
+3. Die Vorschauzeit verschieben oder bei einem Erscheinungsbild-Paar zwischen Hell und Dunkel wechseln. Das ändert den aktiven Hintergrund nicht.
+4. Bei einem Sonnenstandsmotiv einmalig den ungefähren Standort erlauben oder eine nahegelegene Stadt auswählen. Die Vorschau vor der Auswahl verwendet eine Modellposition in der aktuellen Zeitzone.
+5. In Android bestätigen. Die angebotenen Ziele bestimmt das Gerät. Beim nächsten Öffnen zeigt Daylight den Dienststatus an.
+
+Der Import benötigt freien Speicher für die temporäre Quelldatei und für vorbereitete Bilder. Ein abgebrochener Wechsel behält das bisherige Set. Die Auswahldatei bleibt beim Dokumentanbieter unverändert.
+
+## Build
+
+JDK 17, Android SDK Platform 35, Build Tools 35.0.0 und Platform Tools installieren. ANDROID_HOME auf den SDK-Ordner setzen. Der Gradle-Wrapper verwendet Gradle 8.11.1. Die erste Auflösung von Compiler, AndroidX und Testabhängigkeiten benötigt Internet. Die installierte App arbeitet unabhängig davon.
+
+```sh
+./gradlew testDebugUnitTest assembleDebug
+./gradlew assembleRelease
+./gradlew connectedDebugAndroidTest
+```
+
+Der letzte Befehl benötigt ein angeschlossenes Testgerät. Die Debug-APK liegt in build/outputs/apk/debug. Die generische Release-Konfiguration erzeugt build/outputs/apk/release/Daylight-release-unsigned.apk. Diese mit apksigner und dem eigenen Schlüssel signieren. Die ausgelieferte APK ist bereits signiert. Der private Schlüssel gehört nicht ins Repository. Für ein Update sind derselbe Schlüssel und ein höherer versionCode nötig. Ein Debug-Build mit anderer Signatur kann keine Release-Installation ersetzen.
+
+## Architektur und Datenfluss
+
+| Datei unter src/main/java/app/daylight | Aufgabe |
+|---|---|
+| Heif.kt | Liest ISO-BMFF-Boxen mit RandomAccessFile. Ermittelt Bild-IDs aus iinf und iref, schließt versteckte Kacheln, Hilfsbilder und Thumbnails aus. Setzt XMP-Extents aus iloc und mdat bzw. idat zusammen. |
+| Metadata.kt | Erkennt solar, h24 und apr in XMP-Attributen und Elementen. Liest binäre Property Lists mit begrenzter Rekursion, Referenzanzahl und Länge. Keine externen XML-Entitäten. |
+| Schedule.kt | Trennt Zeit, Sonnenstand und Systemdarstellung. Bewahrt optionale ap-Zuordnungen und alte o-Werte. Die Vorschau benutzt denselben Auswahlcode wie die Engine. |
+| Storage.kt | Kopiert per Storage Access Framework, bereitet Bilder sequenziell auf und verwaltet aktuelle, vorgemerkte und gerade in Android geprüfte Sets. |
+| MainActivity.kt | Verbindet ViewModel, Dateiauswahl, Android-Standort und ACTION_CHANGE_LIVE_WALLPAPER. |
+| DayService.kt | WallpaperService mit separater Engine für die Systemvorschau. Zeichnet auf einem HandlerThread in eine Surface. |
+| Design.kt, Screens.kt, Sheets.kt | Compose-Theme, flexible Layouts, Zeitregler, Dialoge, Fehlerbehebung, Offline-Ortswahl. Englisch und Deutsch über die Gerätesprache. |
+
+### Bildpipeline
+
+Die Bildnummer der Apple-Zeitdaten ist der Index in der Folge sichtbarer Vollbilder. Eine HEIF-Kachel ist kein eigener Zeitpunkt. Für jedes referenzierte Bild setzt die App pitm in der temporären Kopie auf die zugehörige Item-ID. Dadurch kann Android über ImageDecoder jeweils ein einzelnes Hauptbild lesen. Die Originaldatei wird nicht umgeschrieben. Ein begrenzter zweiter Pfad nutzt MediaMetadataRetriever.getPrimaryImage. Das Verfahren ist auf die Android-HEIF-Codecs angewiesen. Ein nativer HEVC-Decoder wird nicht ausgeliefert.
+
+ImageDecoder skaliert auf maximal 1920 bis 3000 Pixel Höhe abhängig vom Display, begrenzt auf die Quellauflösung. Ein mittiger Ausschnitt mit Reserve für verschiedene Hochformate wird in sRGB als JPEG mit Qualität 94 gespeichert. Hochformat hat Vorrang. Auf Querformat-Displays ist der Ausschnitt enger. HDR und Farbräume außerhalb sRGB bleiben nicht vollständig erhalten. Die Engine verarbeitet nach der Einrichtung keine HEIC-Dateien mehr. Der temporäre Container wird entfernt.
+
+Schutzgrenzen umfassen 1 GiB Eingabedaten, 2 MB XMP, höchstens 96 referenzierte Bilder und 512 Zeitpunkte. Die Limits dienen dem lokalen Speicher- und Ressourcenmanagement. Das Dateiformat ist nicht öffentlich von Apple als vollständiger Standard für dynamische Wallpaper spezifiziert. Unbekannte proprietäre Varianten, DRM, reine Videosequenzen und externe Datenreferenzen werden nicht zugesichert.
+
+### Zeit und Energiesparen
+
+Bei h24 gilt der letzte Zeitpunkt vor oder zur lokalen Uhrzeit, mit Rücksprung zum letzten Eintrag des Vortags. Der Zeitanteil bezieht sich auf die lokale Wanduhr einschließlich Sommerzeit. Bei solar liefert commons-suncalc Höhe und Azimut. Die App ordnet die Höhe der aufsteigenden oder absteigenden Folge zu und berücksichtigt die Extrema. Das ist eine eigene Näherung an das Verhalten von macOS. apr folgt dem Android-Nachtmodus. Ein Slider verändert ausschließlich lokale Vorschauzustände.
+
+Sichtbare, zeitabhängige Engines prüfen zur nächsten Minutengrenze. Sie dekodieren nur bei einem Bildwechsel oder notwendigem Neuzeichnen. Bei Unsichtbarkeit entfällt der Timer. Zeit-, Zeitzonen- und Konfigurationswechsel lösen eine neue Prüfung aus. Es gibt keine periodischen Wakeups per Alarm oder WorkManager und kein Standort-Tracking. Bei Reisen bleibt die einmal gewählte Position erhalten, bis das Wallpaper neu eingerichtet wird.
+
+### Aktivierung und Datenschutz
+
+Die App unterscheidet current, preview und pending. Metadaten liegen in privaten SharedPreferences, Bilder in getrennten UUID-Verzeichnissen. Das System sieht die vorgemerkten Bilder in der Vorschau. Die aktive Engine verwendet den bestätigten Satz. Dieselbe App-Komponente kann bereits vor einem Wechsel aktiv sein. Die Rückkehr wird daher anhand von Dienststatus, Android-Ergebnis und gegebenenfalls geänderter Wallpaper-ID geprüft. Bei fehlender Bestätigung bleibt die bisherige Auswahl erhalten. Ein von außen ersetztes Wallpaper lässt sich reaktivieren. Android kann je nach Version und Hersteller abweichende Ergebnisse liefern.
+
+Ab Android 14 nutzt die App eine eng gefasste Sichtbarkeitsdeklaration für WallpaperService. Auf älteren Systemen zählt zusätzlich eine gebundene echte Engine. Es gibt keine allgemeine Paketabfrage. Das Android-Backup ist deaktiviert. Der Standort wird nur bei Bedarf grob abgefragt, auf ein Zehntelgrad gerundet und lokal zusammen mit dem Set gespeichert. Der Fallback durchsucht eine eingebettete Liste von Städten. Es gibt keine Online-Geokodierung.
+
+## Abhängigkeiten und Lizenzen
+
+- Kotlin 2.1.20, Android Gradle Plugin 8.9.1, AndroidX Activity Compose 1.10.1, Compose UI und Foundation 1.7.8, Material 3 1.3.2, Lifecycle 2.8.7, Coroutines und commons-suncalc 3.11 unter Apache 2.0. Die Material-Komponenten verwenden explizite neutrale Farben.
+- DM Sans unter SIL OFL 1.1. Das Dünenfoto für die Startillustration stammt von [Aleksander Stypczynski](https://unsplash.com/photos/f2DdPls2xHg). Für die zweite Karte verwendet Compose eine Farbmatrix. Keine Apple-Wallpaper sind eingebettet.
+- Offline-Orte aus [GeoNames cities15000](https://download.geonames.org/export/dump/), CC BY 4.0. Auswahl der Spalten und Sortierung nach Bevölkerung. Lizenzhinweise liegen unter src/main/assets.
+- Testdateien sun.heic und time.heic aus [Timewall](https://github.com/bcyran/timewall/tree/758212999b9198dc7b14ae3d75d9e84c2797a909/tests/examples), MIT, Lizenz in src/test/resources. Nur in Tests enthalten.
+- Formatvergleich mit [HeicOfAWallpaper](https://github.com/qligier/HeicOfAWallpaper/wiki/The-format) und [Mojave-Metadaten](https://gist.github.com/ole/6b6b5ef20fbec12e9227075e20c6e6ef). Eigener Parser für das begrenzte Plist-Schema. Kein kopierter Quellcode aus diesen Projekten.
+- Testwerkzeuge JUnit 4.13.2, Robolectric 4.14.1 und AndroidX Test. Keine Laufzeitabhängigkeiten der Release-App.
+
+## Qualitätssicherung
+
+Die JVM-Tests prüfen Zeitgrenzen, Metadaten, beschädigte Eingaben und Umschaltung des primären Items. Robolectric rendert die echten Compose-Oberflächen mit nativer Grafik und einem lokalen Testbild in build/screens. Die Tests simulieren keine HEVC-Hardware. CodecTest in src/androidTest führt mit zwei Testdateien den eigentlichen Import über die Plattform aus und prüft unterschiedliche Bildinhalte sowie die unveränderte Quelle.
+
+Vor einem breiten Rollout auf einem Pixel mit Android 14 und einem neueren Pixel prüfen:
+
+- Originale große solar-, h24- und apr-Dateien, Abbruch beim Kopieren und bei der Dekodierung, beschädigte Datei sowie knapper Speicher.
+- Erstaktivierung, Wechsel bei bereits aktivem Dienst, Systemabbruch, Prozessende während des Systemdialogs, externe Ablösung und Neustart.
+- Start- und Sperrbildschirm, Zeitzone, Sommerzeit und Nachtmodus, verweigerte Standortfreigabe sowie Flugmodus.
+- Schriftgröße bis 200 %, TalkBack, Gestennavigation, Querformat, Systemleisten, Speicherprofil und Akkuverbrauch bei ausgeschaltetem Display.

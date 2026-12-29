@@ -90,7 +90,7 @@ object Metadata {
             val solar = mode == Mode.SOLAR
             (root[if (solar) "si" else "ti"] as List<*>).map {
                 val m = it as Map<*, *>
-                if (solar) Key(m.index("i"), m.number("a"), m.number("z"))
+                if (solar) Key(m.index("i"), m.number("a"), m.number("z"), (m["o"] as? Number)?.toInt())
                 else Key(m.index("i"), m.number("t"))
             }
         }

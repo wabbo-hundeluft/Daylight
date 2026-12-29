@@ -10,6 +10,10 @@ import java.time.ZonedDateTime
 import kotlin.math.max
 
 class DayService : WallpaperService() {
+    companion object {
+        internal var bound = 0
+            private set
+    }
     private val engines = mutableSetOf<DayEngine>()
     override fun onCreateEngine(): Engine = DayEngine()
 
@@ -24,6 +28,8 @@ class DayService : WallpaperService() {
         private val worker = Handler(thread.looper)
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
         private var last = ""
+        @Volatile private var surfaceVersion = 0
+        private var drawnVersion = -1
         @Volatile private var showing = false
         @Volatile private var ready = false
         @Volatile private var generation = 0
@@ -35,6 +41,7 @@ class DayService : WallpaperService() {
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
             preview = isPreview
+            if (!preview) bound++
             engines += this
             setOffsetNotificationsEnabled(false)
             store.prefs.registerOnSharedPreferenceChangeListener(this)
@@ -51,6 +58,8 @@ class DayService : WallpaperService() {
 
         override fun onVisibilityChanged(visible: Boolean) {
             showing = visible
+            if (visible && !preview && store.get("pending") != null && store.confirmed(false))
+                store.finish(true)
             refresh()
         }
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -66,30 +75,36 @@ class DayService : WallpaperService() {
         }
 
         fun refresh(force: Boolean = false) {
+            if (force) surfaceVersion++
             val token = ++generation
             worker.removeCallbacksAndMessages(null)
             if (ready && (showing || force)) worker.post { render(token,force) }
         }
 
-        private fun render(token: Int, force: Boolean) {
+        private fun render(token: Int, force: Boolean, attempts: Int = 0) {
             if (generation != token || !ready) return
             val paper = (if (preview) store.get("pending") else null) ?: store.get("current")
             val now = ZonedDateTime.now()
             val index = paper?.schedule?.select(now,nightMode(),paper.place)
             val path = if (index != null) paper.image(index).path else ""
-            if (force || path != last || last.isEmpty()) {
+            val version = surfaceVersion
+            if (force || version != drawnVersion || path != last || last.isEmpty()) {
                 val bitmap = try {
                     if (path.isEmpty()) null else BitmapFactory.decodeFile(path)
                 } catch (_: OutOfMemoryError) { null }
                 try {
                     if (generation != token || !ready) return
                     val holder = surfaceHolder
-                    val canvas = holder.lockCanvas() ?: return
+                    val canvas = holder.lockCanvas() ?: run {
+                        if (showing && attempts < 3)
+                            worker.postDelayed({ render(token,true,attempts+1) },250)
+                        return
+                    }
                     try {
                         canvas.drawColor(Color.rgb(24,24,24))
                         if (bitmap == null) {
                             paint.color = Color.WHITE
-                            paint.textSize = 17 * resources.displayMetrics.scaledDensity
+                            paint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,17f,resources.displayMetrics)
                             paint.textAlign = Paint.Align.CENTER
                             canvas.drawText(getString(R.string.open_app),canvas.width/2f,canvas.height/2f,paint)
                         } else {
@@ -98,6 +113,7 @@ class DayService : WallpaperService() {
                             val y = (canvas.height - scale*bitmap.height)/2
                             canvas.drawBitmap(bitmap,null,RectF(x,y,canvas.width-x,canvas.height-y),paint)
                             last = path
+                            drawnVersion = version
                         }
                     } finally { holder.unlockCanvasAndPost(canvas) }
                 } catch (_: RuntimeException) { last = "" }
@@ -111,6 +127,7 @@ class DayService : WallpaperService() {
         override fun onDestroy() {
             ready = false
             refresh()
+            if (!preview) bound--
             engines -= this
             unregisterReceiver(receiver)
             store.prefs.unregisterOnSharedPreferenceChangeListener(this)

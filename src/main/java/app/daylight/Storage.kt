@@ -23,7 +23,7 @@ data class Paper(val folder: File, val title: String, val schedule: Schedule, va
         put("light",schedule.light)
         put("dark",schedule.dark)
         put("keys",JSONArray().apply {
-            schedule.keys.forEach { put(JSONArray(listOf(it.index,it.value,it.azimuth))) }
+            schedule.keys.forEach { put(JSONArray(listOf(it.index,it.value,it.azimuth,it.legacyAppearance ?: -1))) }
         })
         place?.let { put("lat",it.lat); put("lon",it.lon) }
     }.toString()
@@ -32,7 +32,7 @@ data class Paper(val folder: File, val title: String, val schedule: Schedule, va
         fun decode(root: File, raw: String): Paper = with(JSONObject(raw)) {
             val data = getJSONArray("keys")
             val keys = List(data.length()) { i ->
-                with(data.getJSONArray(i)) { Key(getInt(0),getDouble(1),getDouble(2)) }
+                with(data.getJSONArray(i)) { Key(getInt(0),getDouble(1),getDouble(2),optInt(3,-1).takeIf { it >= 0 }) }
             }
             val s = Schedule(Mode.valueOf(getString("mode")),keys,
                 optInt("light",-1).takeIf { it >= 0 },optInt("dark",-1).takeIf { it >= 0 })
@@ -48,11 +48,33 @@ class Storage(private val ctx: Context) {
     private val root = File(ctx.filesDir,"pictures").apply { mkdirs() }
     val prefs = ctx.getSharedPreferences("paper",Context.MODE_PRIVATE)
     val manager get() = WallpaperManager.getInstance(ctx)
-    fun active(): Boolean = runCatching {
+    private fun systemId() = runCatching { manager.getWallpaperId(WallpaperManager.FLAG_SYSTEM) }.getOrDefault(-1)
+
+    fun active(): Boolean {
+        // Older Android versions may hide WallpaperInfo. Never request QUERY_ALL_PACKAGES.
+        if (android.os.Build.VERSION.SDK_INT < 34 && DayService.bound > 0) return true
+        return runCatching {
         manager.wallpaperInfo?.packageName == ctx.packageName ||
             (android.os.Build.VERSION.SDK_INT >= 34 &&
                 manager.getWallpaperInfo(WallpaperManager.FLAG_LOCK)?.packageName == ctx.packageName)
-    }.getOrDefault(false)
+        }.getOrDefault(false)
+    }
+
+    fun begin(paper: Paper) {
+        prefs.edit().putString("pending",paper.encode()).putBoolean("wasActive",active())
+            .putInt("previousId",systemId()).apply()
+    }
+
+    // Some OEM pickers do not report RESULT_OK. A new component or a changed
+    // wallpaper ID can confirm the switch, including after process recreation.
+    fun confirmed(resultOk: Boolean): Boolean {
+        if (!active()) return false
+        val before = prefs.getInt("previousId",-1)
+        val after = systemId()
+        return resultOk || !prefs.getBoolean("wasActive",true) ||
+            (before > 0 && after > 0 && before != after &&
+                runCatching { manager.wallpaperInfo?.packageName == ctx.packageName }.getOrDefault(false))
+    }
 
     fun get(key: String) = prefs.getString(key,null)?.let {
         runCatching { Paper.decode(root,it) }.getOrNull()

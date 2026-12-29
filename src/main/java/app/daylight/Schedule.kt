@@ -8,7 +8,7 @@ data class Place(val lat: Double, val lon: Double) {
     init { require(lat in -90.0..90.0 && lon in -180.0..180.0) }
 }
 
-data class Key(val index: Int, val value: Double, val azimuth: Double = 0.0)
+data class Key(val index: Int, val value: Double, val azimuth: Double = 0.0, val legacyAppearance: Int? = null)
 
 enum class Mode { CLOCK, SOLAR, APPEARANCE }
 

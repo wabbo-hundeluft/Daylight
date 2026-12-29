@@ -56,4 +56,24 @@ class ImportTest {
             assertArrayEquals(file("sun").readBytes(),tmp.readBytes())
         } finally { tmp.delete() }
     }
+
+    @Test fun oldSolarFlags() {
+        val xmp = "apple_desktop:solar='YnBsaXN0MDDRAQJSc2miAwzUBAUGBwgJCgtRYVFpUW9ReiPAFAAAAAAAABAAEAEjQFaAAAAAAADUBAUGBw0KCQ4jwD4AAAAAAAAjQHSwAAAAAAAICw4RGhweICIrLS84QUoAAAAAAAABAQAAAAAAAAAPAAAAAAAAAAAAAAAAAAAAUw=='"
+        val s = Metadata.read(xmp)!!
+        assertEquals(listOf(1,0),s.keys.map { it.legacyAppearance })
+        assertNull(s.light)
+    }
+    @Test fun noMidnightKey() {
+        val s = Metadata.read("apple_desktop:h24='YnBsaXN0MDDRAQJSdGmiAwjSBAUGB1FpUXQQASM/0AAAAAAAANIEBQkKEAAjP+gAAAAAAAAICw4RFhgaHCUqLAAAAAAAAAEBAAAAAAAAAAsAAAAAAAAAAAAAAAAAAAA1'")!!
+        val local = ZonedDateTime.parse("2026-10-25T02:30:00+02:00[Europe/Berlin]")
+        assertEquals(0,s.select(local,false,null))
+        assertEquals(1,s.select(local.withHour(6),false,null))
+    }
+    @Test fun solarDirection() {
+        val s = Schedule(Mode.SOLAR,listOf(Key(0,-20.0),Key(1,2.0,85.0),Key(2,55.0,180.0),Key(3,2.0,265.0)))
+        assertEquals(1,s.solar(3.0,96.0))
+        assertEquals(3,s.solar(3.0,241.0))
+        assertEquals(0,s.solar(-50.0,359.0))
+        assertEquals(2,s.solar(80.0,0.0))
+    }
 }
