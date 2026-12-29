@@ -61,17 +61,12 @@ val primary @Composable get() = MaterialTheme.colorScheme.primary
     val interaction = remember { MutableInteractionSource() }
     val tap = touch()
     val shape=RoundedCornerShape(12.dp)
-    val dark=MaterialTheme.colorScheme.background.luminance()<.5f
-    val gradient=remember(dark) { Brush.verticalGradient(
-        if(dark) listOf(Color(0xff414141),Color(0xff282828))
-        else listOf(Color(0xff323232),Color(0xff111111))) }
-    val rim=remember { Brush.verticalGradient(listOf(Color.White.copy(alpha=.26f),Color.Black.copy(alpha=.15f))) }
-    val surface=if(secondary) Modifier else Modifier.shadow(3.dp,shape)
-        .background(gradient,shape).border(1.dp,rim,shape)
+    val fill=Color(0xffecc00f)
+    val surface=if(secondary) Modifier else Modifier.background(fill,shape)
     Box(Modifier.fillMaxWidth().heightIn(min=56.dp).press(interaction).then(surface)
         .clip(shape).clickable(interactionSource=interaction,indication=null,role=Role.Button) { tap();click() }
         .padding(horizontal=20.dp,vertical=16.dp),Alignment.Center) {
-        Copy(label,16,true,if(secondary) ink else Color.White,true)
+        Copy(label,16,true,if(secondary) ink else Color.Black,true)
     }
 }
 

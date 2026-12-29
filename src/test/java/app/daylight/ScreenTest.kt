@@ -42,12 +42,18 @@ class ScreenTest {
             file.parentFile!!.mkdirs()
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
             Assert.assertTrue(bitmap.width >= 360)
+            if(name in setOf("welcome","active","collection","preview","appearance")) {
+                val fill=Color.rgb(236,192,15)
+                Assert.assertTrue("Black button text on $name",(bitmap.height-62..bitmap.height-34).any { y ->
+                    (80 until bitmap.width-80).any { x -> bitmap.getPixel(x,y)==Color.BLACK }
+                })
+                for(y in bitmap.height-75 until bitmap.height-20)
+                    Assert.assertEquals("Flat button fill on $name",fill,bitmap.getPixel(55,y))
+            }
             if(name=="collection") {
                 // Each item has a separate row, with the primary action fixed below.
                 for (y in listOf(146,266,386,506))
                     Assert.assertNotEquals(bitmap.getPixel(10,y),bitmap.getPixel(54,y))
-                val button=bitmap.getPixel(55,bitmap.height-48)
-                Assert.assertTrue(Color.red(button)<75 && Color.red(button)==Color.green(button))
             } else Assert.assertNotEquals(bitmap.getPixel(10,100),bitmap.getPixel(bitmap.width/2,bitmap.height/3))
             if(name == "preview" || name == "active") {
                 val sky = bitmap.getPixel(bitmap.width/2,135)
