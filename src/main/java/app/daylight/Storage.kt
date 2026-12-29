@@ -93,14 +93,42 @@ class Storage(private val ctx: Context) {
         cache[key] = raw to paper
         return paper
     }
+    private fun saved(p:Paper)="saved."+p.folder.name
+
+    fun library():List<Paper> {
+        val all=prefs.all
+        return all.keys.filter { it.startsWith("saved.") }
+            .sortedByDescending { all["added."+it.removePrefix("saved.")] as? Long ?: 0L }
+            .mapNotNull { get(it) }.filter { it.folder.isDirectory }
+    }
+
+    fun collect(p:Paper) {
+        if(prefs.contains(saved(p))) return
+        prefs.edit().putString(saved(p),p.encode())
+            .putLong("added."+p.folder.name,System.currentTimeMillis()).apply()
+    }
+
+    fun forget(p:Paper):Boolean {
+        if(listOf("current","pending","preview").any { get(it)?.folder==p.folder }) return false
+        prefs.edit().remove(saved(p)).remove("added."+p.folder.name).apply()
+        get(saved(p)) // Drop the decoded metadata along with its key.
+        return true
+    }
+
     fun stage(p: Paper) {
         prefs.edit().putString("preview",p.encode()).apply()
+    }
+    fun adjustPending(original: Paper, crop:Crop) {
+        if(get("pending")==original) prefs.edit().putString("pending",original.copy(crop=crop).encode()).apply()
     }
     fun finish(confirmed: Boolean) {
         val temp = get("pending")
         val edit = prefs.edit().remove("pending")
         if (confirmed && temp != null) {
-            edit.putString("current",temp.encode()).remove("preview")
+            get("current")?.let(::collect)
+            val data=temp.encode()
+            edit.putString("current",data).putString(saved(temp),data).remove("preview")
+            if(!prefs.contains(saved(temp))) edit.putLong("added."+temp.folder.name,System.currentTimeMillis())
         }
         edit.apply()
         if (confirmed) clean()
@@ -111,10 +139,10 @@ class Storage(private val ctx: Context) {
     }
     fun clean() {
         val keep = listOf("current","pending","preview").mapNotNull { get(it)?.folder }
-        root.listFiles()?.filterNot { it in keep }?.forEach { it.deleteRecursively() }
+        root.listFiles()?.filterNot { it in keep || prefs.contains("saved."+it.name) }?.forEach { it.deleteRecursively() }
     }
 
-    suspend fun prepare(uri: Uri): Paper = withContext(Dispatchers.IO) {
+    suspend fun prepare(uri: Uri, progress:(Int,Int)->Unit = {_,_->}): Paper = withContext(Dispatchers.IO) {
         val dir = File(root,UUID.randomUUID().toString())
         val copy = File(dir,"source.heic")
         val resolver = ctx.contentResolver
@@ -144,7 +172,9 @@ class Storage(private val ctx: Context) {
             } ?: throw Problem(Issue.DAMAGED)
             val container = Heif.inspect(copy)
             val paper = Paper(dir,title,container.schedule)
-            for (index in paper.schedule.indices) {
+            val indices=paper.schedule.indices
+            progress(0,indices.size)
+            for ((position,index) in indices.withIndex()) {
                 ensureActive()
                 if (dir.usableSpace < 24L*1024*1024) throw Problem(Issue.STORAGE)
                 container.pointAt(copy,index)
@@ -155,6 +185,7 @@ class Storage(private val ctx: Context) {
                         if (!bitmap.compress(Bitmap.CompressFormat.JPEG,94,it)) throw Problem(Issue.STORAGE)
                     }
                 } finally { bitmap.recycle() }
+                progress(position+1,indices.size)
             }
             success = true
             paper

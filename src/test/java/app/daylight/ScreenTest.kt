@@ -19,6 +19,8 @@ class ScreenTest {
     @Test fun startAndPreview() = render("")
 
     internal fun render(suffix: String) {
+        org.robolectric.shadows.ShadowChoreographer.setPaused(true)
+        org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
         val vm = ViewModelProvider(activity)[Model::class.java]
@@ -26,26 +28,39 @@ class ScreenTest {
         fun screenshot(name: String) {
             // The codec runs on Dispatchers.IO. Let both the real pool and the
             // virtual Android frame clock advance before checking the photograph.
-            repeat(10) {
+            Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(70))
+            val bitmap = Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            repeat(14) {
                 androidx.compose.runtime.snapshots.Snapshot.sendApplyNotifications()
                 Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(120))
-                Thread.sleep(65)
+                root.draw(canvas)
+                Thread.sleep(70)
             }
-            val bitmap = Bitmap.createBitmap(root.width,root.height,Bitmap.Config.ARGB_8888)
-            root.draw(Canvas(bitmap))
+            root.draw(canvas)
             val file = File("build/screens/$name$suffix.png")
             file.parentFile!!.mkdirs()
             file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG,100,it) }
             Assert.assertTrue(bitmap.width >= 360)
-            Assert.assertNotEquals(bitmap.getPixel(10,100),bitmap.getPixel(bitmap.width/2,bitmap.height/3))
+            if(name=="collection") {
+                // Check both columns rather than the gutter at the center.
+                for(x in listOf(bitmap.width/4,bitmap.width*3/4))
+                    Assert.assertNotEquals(bitmap.getPixel(10,100),bitmap.getPixel(x,165))
+                val button=bitmap.getPixel(55,bitmap.height-40)
+                Assert.assertTrue(Color.red(button)>180 && Color.green(button)<60)
+            } else Assert.assertNotEquals(bitmap.getPixel(10,100),bitmap.getPixel(bitmap.width/2,bitmap.height/3))
             if(name == "preview" || name == "active") {
-                Assert.assertNotEquals("View still shows welcome", bitmap.getPixel(8,108),bitmap.getPixel(48,108))
-                val sky = bitmap.getPixel(48,180)
-                val sand = bitmap.getPixel(48,bitmap.height/2)
+                val sky = bitmap.getPixel(bitmap.width/2,135)
+                val sand = bitmap.getPixel(bitmap.width/2,bitmap.height/2)
                 Assert.assertNotEquals("Expected a visible photo on $name$suffix",sky,sand)
             }
         }
         screenshot("welcome")
+        vm.busy=true
+        vm.progress=5 to 16
+        screenshot("loading")
+        screenshot("loading-later")
+        vm.busy=false
         val dir = File(activity.filesDir,"pictures/test").apply { mkdirs() }
         val s = Heif.inspect(File("src/test/resources/time.heic")).schedule
         val testPaper = Paper(dir,"Sahara",s)
@@ -70,26 +85,44 @@ class ScreenTest {
         }
         val w = root.width.toFloat()
         val h = root.height.toFloat()
-        drag(w-36,30f,w-36,30f)
-        screenshot("editor")
+        fun feedback(view:android.view.View):List<Int> {
+            val effect = Shadows.shadowOf(view).lastHapticFeedbackPerformed()
+            return listOf(effect) + if(view is android.view.ViewGroup)
+                (0 until view.childCount).flatMap { feedback(view.getChildAt(it)) } else emptyList()
+        }
         drag(w*.5f,h*.38f,w*.34f,h*.38f)
-        drag(w*.2f,h-100f,w*.55f,h-100f)
+        drag(w*.28f,h-177f,w*.54f,h-177f)
         screenshot("adjusted")
+        Assert.assertTrue("Expected a soft tick "+feedback(root),
+            android.view.HapticFeedbackConstants.SEGMENT_FREQUENT_TICK in feedback(root))
         drag(w/2,h-36,w/2,h-36)
         Assert.assertTrue("Pan changes the center",vm.preview!!.crop.cx > .5f)
         Assert.assertTrue("Slider zoom",vm.preview!!.crop.zoom > 1f)
         Assert.assertEquals(vm.preview,vm.store.get("preview"))
-        screenshot("framed")
-        drag(w-36,30f,w-36,30f)
-        val before = vm.preview
-        drag(w*.5f,h*.38f,w*.65f,h*.38f)
-        activity.onBackPressedDispatcher.onBackPressed()
-        Shadows.shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(100))
-        Assert.assertEquals(before,vm.preview)
+        Assert.assertTrue("Expected button haptic",android.view.HapticFeedbackConstants.VIRTUAL_KEY_RELEASE in feedback(root))
+        vm.issue=null
+        vm.panel=null
+        vm.store.finish(false)
+        vm.preview = testPaper.copy(schedule=Schedule(Mode.APPEARANCE,emptyList(),s.indices.first(),s.indices.last()))
+        screenshot("appearance")
+        vm.store.collect(testPaper)
+        for ((i,title) in listOf("Dunes","Sand","Sunset").withIndex()) {
+            val folder=File(activity.filesDir,"pictures/other$i").apply { mkdirs() }
+            val other=testPaper.copy(folder=folder,title=title,crop=Crop(1.5f+i,.25f+i*.24f,.68f))
+            for(j in s.indices) testPaper.image(j).copyTo(other.image(j))
+            vm.store.collect(other)
+        }
+        vm.reload()
         vm.current = testPaper
         vm.preview = null
         vm.active = true
         screenshot("active")
+        vm.gallery=true
+        screenshot("collection")
+        drag(80f,153f,80f,153f)
+        Assert.assertNotNull(vm.preview)
+        vm.back()
+        Assert.assertEquals(4,vm.store.library().size)
         controller.pause().stop().destroy()
     }
 
@@ -108,6 +141,11 @@ class ScreenTest {
         store.prefs.edit().putString("pending",next.encode()).apply()
         store.finish(true)
         Assert.assertEquals(next,store.get("current"))
+        Assert.assertTrue(old.folder.exists())
+        Assert.assertEquals(2,store.library().size)
+        Assert.assertFalse(store.forget(next))
+        Assert.assertTrue(store.forget(old))
+        store.clean()
         Assert.assertFalse(old.folder.exists())
         Assert.assertNull(store.get("preview"))
     }
@@ -117,5 +155,9 @@ class ScreenTest {
 @Config(sdk=[34],qualifiers="de-rDE-w360dp-h800dp-normal-port-night-mdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class CompactTest {
-    @Test fun compactDark() = ScreenTest().render("-dark-de")
+    @Test fun compactDark() {
+        android.provider.Settings.Global.putFloat(RuntimeEnvironment.getApplication().contentResolver,
+            android.provider.Settings.Global.ANIMATOR_DURATION_SCALE,0f)
+        ScreenTest().render("-dark-de")
+    }
 }

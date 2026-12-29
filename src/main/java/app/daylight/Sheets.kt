@@ -1,6 +1,8 @@
 package app.daylight
 
 import androidx.compose.foundation.*
+import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
@@ -17,11 +19,11 @@ import kotlinx.coroutines.*
     if (issue == null && panel == null) return
     val dismiss = { vm.issue = null; vm.panel = null }
     ModalBottomSheet(onDismissRequest=dismiss,containerColor=MaterialTheme.colorScheme.surface,
-        dragHandle=null,shape=RoundedCornerShape(topStart=28.dp,topEnd=28.dp),
+        dragHandle={ BottomSheetDefaults.DragHandle() },shape=RoundedCornerShape(topStart=28.dp,topEnd=28.dp),
         sheetState=rememberModalBottomSheetState(skipPartiallyExpanded=true)) {
-        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(24.dp),
+        Column(Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).animateContentSize(tween(265,easing=glide)).padding(start=24.dp,end=24.dp,bottom=24.dp),
             verticalArrangement=Arrangement.spacedBy(12.dp)) {
-            Glyph(if(issue==null) "sun" else "error",32)
+            if(issue==null) Sky(false,42) else Glyph("error",32)
             when {
                 issue != null -> {
                     val (title,message) = when(issue) {
@@ -84,7 +86,7 @@ import kotlinx.coroutines.*
     }
     Copy(words("Choose your city","Stadt auswählen"),26,true)
     Copy(words("A nearby city is enough. Results are stored offline.","Eine Stadt in deiner Nähe genügt. Die Liste ist offline verfügbar."),color=muted)
-    OutlinedTextField(query,{ query=it.take(80) },Modifier.fillMaxWidth(),singleLine=true,
+    OutlinedTextField(query,{ query=it.take(80) },Modifier.fillMaxWidth(),singleLine=true,shape=RoundedCornerShape(18.dp),
         label={ Copy(words("City","Stadt")) })
     for (row in matches) {
         val place = Place(row[2].toDouble(),row[3].toDouble())

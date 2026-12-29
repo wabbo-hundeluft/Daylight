@@ -1,6 +1,7 @@
 package app.daylight
 
-import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.*
+import androidx.compose.animation.Crossfade
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
@@ -31,12 +32,16 @@ private val cropSaver = listSaver<Crop,Float>(
     restore = { Crop(it[0],it[1],it[2]) }
 )
 
-@Composable internal fun CropEditor(file: File, initial: Crop, cancel: () -> Unit, done: (Crop) -> Unit) {
-    BackHandler { cancel() }
+@Composable internal fun CropEditor(file: File, initial: Crop, visible:Boolean, cancel: () -> Unit, done: (Crop) -> Unit, controls:@Composable ()->Unit) {
+    val tap = touch()
+    val tick = ticks()
+    val scope = rememberCoroutineScope()
+    var reset by remember { mutableStateOf<Job?>(null) }
     var crop by rememberSaveable(stateSaver=cropSaver) { mutableStateOf(initial) }
-    var photo by remember(file) { mutableStateOf<ImageBitmap?>(null) }
+    var photo by remember { mutableStateOf<ImageBitmap?>(null) }
     var failed by remember(file) { mutableStateOf(false) }
-    LaunchedEffect(file) {
+    LaunchedEffect(file,visible) {
+        if(!visible) { photo=null; return@LaunchedEffect }
         photo = withContext(Dispatchers.IO) { FrameDecoder.overview(file)?.asImageBitmap() }
         failed = photo == null
     }
@@ -52,19 +57,25 @@ private val cropSaver = listSaver<Crop,Float>(
     val factor = String.format(LocalConfiguration.current.locales[0],"%.1f×",crop.zoom)
     val image = photo
     val source = if (image == null) 1f else image.width.toFloat()/image.height
+    fun move(next:Crop) {
+        reset?.cancel()
+        tick((crop.zoom*2).toInt(),(next.zoom*2).toInt())
+        crop = next
+    }
     fun shift(dx:Float,dy:Float): Boolean {
-        crop = crop.move(source,ratio,crop.zoom,dx,dy)
+        move(crop.move(source,ratio,crop.zoom,dx,dy))
         return true
     }
 
     Column(Modifier.fillMaxSize()) {
         Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).heightIn(min=60.dp),
             verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(4.dp)) {
-            IconButton(cancel,Modifier.semantics { contentDescription=backLabel }) { Glyph("back") }
-            Copy(words("Adjust crop","Bildausschnitt"),20,true,modifier=Modifier.weight(1f))
+            RoundAction("back",backLabel,cancel)
+            Copy(words("Preview","Vorschau"),18,true,center=true,modifier=Modifier.weight(1f))
+            Spacer(Modifier.width(48.dp))
         }
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(horizontal=24.dp)) {
-            val short = maxHeight < 420.dp || LocalDensity.current.fontScale > 1.5f
+            val short = maxHeight < 460.dp || LocalDensity.current.fontScale > 1.5f
             val h = maxHeight
             val scroll = if(short) Modifier.verticalScroll(rememberScrollState()) else Modifier
             Column(scroll.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
@@ -74,7 +85,9 @@ private val cropSaver = listSaver<Crop,Float>(
                         if (failed) Copy(words("Couldn’t load this image.","Das Bild lässt sich nicht laden."),center=true)
                         else CircularProgressIndicator(Modifier.size(28.dp),strokeWidth=2.dp)
                     } else {
-                        Canvas(Modifier.aspectRatio(ratio).clip(RoundedCornerShape(20.dp))
+                        Crossfade(image,Modifier.aspectRatio(ratio).clip(RoundedCornerShape(22.dp)),
+                            animationSpec=tween(230,easing=glide),label="Daylight") { frame ->
+                        Canvas(Modifier.fillMaxSize()
                             .semantics {
                                 contentDescription = description
                                 stateDescription = factor
@@ -86,33 +99,45 @@ private val cropSaver = listSaver<Crop,Float>(
                             }
                             .pointerInput(image,ratio) {
                                 detectTransformGestures { focus,pan,scale,_ ->
-                                    crop = crop.move(source,ratio,crop.zoom*scale,
-                                        pan.x/size.width,pan.y/size.height,focus.x/size.width,focus.y/size.height)
+                                    move(crop.move(source,ratio,crop.zoom*scale,
+                                        pan.x/size.width,pan.y/size.height,focus.x/size.width,focus.y/size.height))
                                 }
                             }) {
-                            val rect = crop.window(source,ratio).pixels(image.width,image.height)
-                            drawImage(image,IntOffset(rect.left,rect.top),IntSize(rect.width,rect.height),
+                            val rect = crop.window(frame.width.toFloat()/frame.height,ratio).pixels(frame.width,frame.height)
+                            drawImage(frame,IntOffset(rect.left,rect.top),IntSize(rect.width,rect.height),
                                 IntOffset.Zero,IntSize(size.width.toInt(),size.height.toInt()),
                                 filterQuality=FilterQuality.Low)
                         }
+                        }
                     }
                 }
-                Copy(hint,14,color=muted,center=true,modifier=Modifier.padding(top=16.dp))
+                Copy(hint,14,color=muted,center=true,modifier=Modifier.padding(top=10.dp))
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,
                     horizontalArrangement=Arrangement.SpaceBetween) {
                     Copy(factor,16,true)
-                    TextButton({ crop=Crop() }) { Copy(words("Reset","Zurücksetzen"),14,true) }
+                    Dial(crop.zoom,1f..4f,
+                        Modifier.weight(1f).padding(horizontal=10.dp).semantics {
+                            contentDescription=zoomLabel
+                            stateDescription=factor
+                        },enabled=image!=null) { move(crop.move(source,ratio,it)) }
+                    TextButton({
+                        tap()
+                        reset?.cancel()
+                        val start = crop
+                        reset=scope.launch {
+                            animate(0f,1f,animationSpec=tween(300,easing=glide)) { f,_ ->
+                                fun mix(a:Float,b:Float) = a*(1f-f)+b*f
+                                crop = Crop(mix(start.zoom,1f),mix(start.cx,.5f),mix(start.cy,.5f))
+                            }
+                        }
+                    }) { Copy(words("Reset","Zurücksetzen"),14,true) }
                 }
-                Slider(crop.zoom,{ crop=crop.move(source,ratio,it) },
-                    Modifier.fillMaxWidth().semantics { contentDescription=zoomLabel; stateDescription=factor },
-                    enabled=image!=null,valueRange=1f..4f,
-                    colors=SliderDefaults.colors(activeTrackColor=ink,thumbColor=ink,
-                        inactiveTrackColor=MaterialTheme.colorScheme.outline))
+                controls()
             }
         }
         Column(Modifier.padding(start=24.dp,end=24.dp,top=12.dp)) {
-            if (image!=null) Action(words("Use crop","Ausschnitt übernehmen")) { done(crop) }
-            else Action(backLabel,true,cancel)
+            if (image!=null) Action(words("Set wallpaper","Wallpaper aktivieren")) { done(crop) }
+            else if(failed) Action(backLabel,true,cancel) else Spacer(Modifier.height(56.dp))
         }
     }
 }

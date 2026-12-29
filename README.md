@@ -1,17 +1,21 @@
-# Daylight 1.2 für Android
+# Daylight 1.3 für Android
 
-Native Offline-App für ein dynamisches macOS-Wallpaper. Die Oberfläche folgt dem freigegebenen [Kite-Design](https://kite.new/p/fi4s59q5fvvwc47m). Daylight ist der lokale App-Name. Die App hat keine Internetberechtigung, keine Analysefunktion und keinen Hintergrund-Standortzugriff.
+Native Offline-App für ein dynamisches macOS-Wallpaper. Die Oberfläche entwickelt das freigegebene [Kite-Design](https://kite.new/p/fi4s59q5fvvwc47m) weiter. [Gestaltung und Interaktion](GESTALTUNG.md) beschreibt Referenzen, Animation und Haptik. Daylight ist der lokale App-Name. Die App hat keine Internetberechtigung, keine Analysefunktion und keinen Hintergrund-Standortzugriff.
 
 ## Installation und Benutzung
 
 1. Die signierte APK auf ein Gerät mit Android 10 oder neuer übertragen und über die Android-Dateiauswahl installieren. Android kann eine Freigabe für diese Installationsquelle verlangen.
 2. In Daylight eine lokale dynamische HEIC- oder HEIF-Datei auswählen. Der Android-Dateidialog kann zusätzlich Dokumentanbieter anzeigen, die selbst eine Verbindung benötigen.
 3. Die Vorschauzeit verschieben oder bei einem Erscheinungsbild-Paar zwischen Hell und Dunkel wechseln. Das ändert den aktiven Hintergrund nicht.
-4. Oben rechts das Zuschneiden-Symbol öffnen. Das Bild verschieben und mit zwei Fingern oder dem Regler zwischen 1× und 4× zoomen. Mit „Ausschnitt übernehmen“ zur Vorschau zurückkehren. „Wallpaper aktivieren“ antippen.
+4. Das Bild direkt in der Vorschau verschieben und mit zwei Fingern oder dem Regler zwischen 1× und 4× zoomen. „Wallpaper aktivieren“ antippen.
 5. Bei einem Sonnenstandsmotiv einmalig den ungefähren Standort erlauben oder eine nahegelegene Stadt auswählen. Die Vorschau vor der Auswahl verwendet eine Modellposition in der aktuellen Zeitzone.
-6. In Android bestätigen. Die angebotenen Ziele bestimmt das Gerät. Beim nächsten Öffnen zeigt Daylight den Dienststatus an.
+6. In der Android-Vorschau kann man den Ausschnitt bei unterstützten Systemdialogen durch Ziehen und Zoomen weiter anpassen. Mit „Hintergrund festlegen“ bestätigen. Die angebotenen Ziele bestimmt das Gerät. Beim nächsten Öffnen zeigt Daylight den Dienststatus an.
 
-Auch beim aktiven Wallpaper öffnet das Symbol den Editor. Bei einem Update von 1.0 oder 1.1 sind die vorbereiteten Bilder bereits beschnitten. Für die volle Bildbreite die ursprüngliche HEIC-Datei einmal neu importieren.
+Auf der Startseite öffnet ein Tipp auf das große aktive Bild die interaktive Vorschau. Die Sammlung darunter lässt sich seitlich durchblättern. „Wallpaper wechseln“ zeigt alle gespeicherten Motive in einem Raster. Ohne aktives Set ist dieses Raster nach dem ersten Import die Startseite. „Wallpaper importieren“ bleibt unten erreichbar.
+
+Daylight bewahrt jeden abgeschlossenen Import als eigenständiges Set im privaten App-Speicher auf. Auch beim Abbrechen der Aktivierung bleibt das Set erhalten. Zum Entfernen im Raster das × antippen und bestätigen. Das zuletzt festgelegte Set ist geschützt. Der lokale Speicherbedarf wächst mit der Zahl und Größe der Sets. Beim Update übernimmt Daylight das vorhandene Set und die gespeicherte Vorschau. Durch frühere Versionen bereits entfernte Sets müssen neu importiert werden.
+
+Bei einem Update von 1.0 oder 1.1 sind die vorbereiteten Bilder bereits beschnitten. Für die volle Bildbreite die ursprüngliche HEIC-Datei einmal neu importieren.
 
 Der Import benötigt freien Speicher für die temporäre Quelldatei und für vorbereitete Bilder. Ein abgebrochener Wechsel behält das bisherige Set. Die Auswahldatei bleibt beim Dokumentanbieter unverändert.
 
@@ -34,9 +38,13 @@ Der letzte Befehl benötigt ein angeschlossenes Testgerät. Die Debug-APK liegt 
 | Heif.kt | Liest ISO-BMFF-Boxen mit RandomAccessFile. Ermittelt Bild-IDs aus iinf und iref, schließt versteckte Kacheln, Hilfsbilder und Thumbnails aus. Setzt XMP-Extents aus iloc und mdat bzw. idat zusammen. |
 | Metadata.kt | Erkennt solar, h24 und apr in XMP-Attributen und Elementen. Liest binäre Property Lists mit begrenzter Rekursion, Referenzanzahl und Länge. Keine externen XML-Entitäten. |
 | Schedule.kt | Trennt Zeit, Sonnenstand und Systemdarstellung. Bewahrt optionale ap-Zuordnungen und alte o-Werte. Die Vorschau benutzt denselben Auswahlcode wie die Engine. |
-| Storage.kt | Kopiert per Storage Access Framework, bereitet Bilder sequenziell auf und verwaltet aktuelle, vorgemerkte und gerade in Android geprüfte Sets. |
+| Storage.kt | Kopiert per Storage Access Framework, bereitet Bilder sequenziell auf und verwaltet die Sammlung und die Datensätze current, preview und pending. Ein bestätigter Ausschnitt wird gemeinsam mit current in den Sammlungseintrag übernommen. Die JPEG-Dateien werden dabei nicht dupliziert. |
 | MainActivity.kt | Verbindet ViewModel, Dateiauswahl, Android-Standort und ACTION_CHANGE_LIVE_WALLPAPER. |
 | Crop.kt, CropEditor.kt | Berechnen den sichtbaren Bereich und erlauben Ziehen, Zoomen und Zurücksetzen. |
+| Collection.kt | Horizontal scrollbare Sammlung und Rasteransicht mit festem Import-Button. Lädt die Vorschaubilder für sichtbare Kacheln bedarfsgerecht. |
+| Active.kt | Sichtbarer Countdown und einmaliger Hinweis zu einer expliziten Hintergrundbeschränkung. |
+| PreviewGesture.kt | Übersetzt weitergereichte Android-Touch-Ereignisse in Ausschnitte. Pro abgeschlossener Geste aktualisiert die Engine den vorgemerkten Datensatz. |
+| Loading.kt, Motion.kt | Eigene Importillustration, echte Fortschrittsanzeige, Übergänge und Haptik. |
 | FrameDecoder.kt | Dekodiert die gewählte Region für Vorschau und Wallpaper mit begrenzter Zielauflösung. |
 | DayService.kt | WallpaperService mit separater Engine für die Systemvorschau. Zeichnet auf einem HandlerThread in eine Surface. |
 | Design.kt, Screens.kt, Sheets.kt | Compose-Theme, flexible Layouts, Zeitregler, Dialoge, Fehlerbehebung, Offline-Ortswahl. Englisch und Deutsch über die Gerätesprache. |
@@ -57,9 +65,13 @@ Die aktive WallpaperService-Engine arbeitet ereignisgesteuert. Bei h24 plant sie
 
 Bei ausgeschaltetem Display oder unsichtbarem Hintergrund werden die geplanten Aufrufe entfernt. Android kann weiterhin eine einmalige Zeichnung für eine neu angelegte Surface anfordern. Bei Rückkehr, Displayaktivierung, Datums-, Uhrzeit-, Zeitzonen- oder Konfigurationswechsel bestimmt die Engine das aktuelle Motiv aus der tatsächlichen Zeit. Sie spielt keine verpassten Bilder nach. Eine Generationsnummer verwirft veraltete Aufträge. Bei Fehlern folgen Wiederholungen mit wachsendem Abstand von 0,5 Sekunden bis höchstens fünf Minuten, solange das Wallpaper sichtbar ist.
 
-Android verwaltet den Prozess. Ein Prozessende ist möglich und beim erneuten Binden liest die Engine das bestätigte Wallpaper aus dem privaten Speicher. Es gibt keinen zusätzlichen Dauerprozess, keinen Wake-Lock, keine Alarme und kein Standort-Tracking. Die App fragt keine Ausnahme vom Energiesparen an. Die Zeitanzeige der Vorschau pausiert, sobald die Activity nicht mehr sichtbar ist.
+Android verwaltet den Prozess. Ein Prozessende ist möglich und beim erneuten Binden liest die Engine das bestätigte Wallpaper aus dem privaten Speicher. Es gibt keinen zusätzlichen Dauerprozess, keinen Wake-Lock, keine Alarme und kein Standort-Tracking. Bei ausdrücklicher Hintergrundbeschränkung bietet die App einmalig den Weg zu den App-Einstellungen an. Sie fordert keine direkte Ausnahmeberechtigung an. Die Zeitanzeige der Vorschau pausiert, sobald die Activity nicht mehr sichtbar ist.
 
 Alle Engines eines Dienstes teilen einen Hintergrundthread für die Bilddekodierung. Ein Cache hält den bereits geparsten Zeitplan bis zur Änderung der gespeicherten Daten. Die JPEG-Dekodierung passt den Zielausschnitt an die tatsächliche Surface an. Die normale Zielgröße ist auf rund 4,6 Megapixel für die Engine bzw. 2,8 Megapixel für die App-Vorschau begrenzt. Die Engine gibt ihre Bitmap direkt nach der Zeichnung frei. Android kann intern zusätzlichen temporären Speicher verwenden.
+
+Die aktive Seite sucht bis zu 48 Stunden im Voraus den nächsten tatsächlich anderen Bildindex. Zwischenprüfungen, Zeitzonenübergänge und aufeinanderfolgende identische Bilder zählen nicht als Wechsel. Die Berechnung läuft abseits des UI-Threads. Der Countdown aktualisiert sich minutenweise, in der letzten Minute sekundenweise und pausiert bei unsichtbarer App. Sonnenstandsangaben sind Schätzungen. Bei apr entscheidet die Android-Systemdarstellung über den Wechsel.
+
+Die Android-Systemvorschau hält während der Anpassung ein Übersichtsbild mit maximal rund vier Megapixeln bereit. Beim Verschieben zeichnet die Engine einen anderen Ausschnitt daraus. Die aktive Engine erhält keine Touch-Ereignisse und behält kein solches Bild.
 
 ### App-Symbol
 
@@ -73,7 +85,7 @@ Ab Android 14 nutzt die App eine eng gefasste Sichtbarkeitsdeklaration für Wall
 
 ## Abhängigkeiten und Lizenzen
 
-- Kotlin 2.1.20, Android Gradle Plugin 8.9.1, AndroidX Activity Compose 1.10.1, Compose UI und Foundation 1.7.8, Material 3 1.3.2, Lifecycle 2.8.7, Coroutines und commons-suncalc 3.11 unter Apache 2.0. Die Material-Komponenten verwenden explizite neutrale Farben.
+- Kotlin 2.1.20, Android Gradle Plugin 8.9.1, AndroidX Activity Compose 1.10.1, Compose UI und Foundation 1.7.8, Material 3 1.3.2, Lifecycle 2.8.7, Coroutines und commons-suncalc 3.11 unter Apache 2.0. Die Material-Komponenten verwenden ein eigenes Farbschema.
 - DM Sans unter SIL OFL 1.1. Das Dünenfoto für die Startillustration stammt von [Aleksander Stypczynski](https://unsplash.com/photos/f2DdPls2xHg). Für die zweite Karte verwendet Compose eine Farbmatrix. Keine Apple-Wallpaper sind eingebettet.
 - Offline-Orte aus [GeoNames cities15000](https://download.geonames.org/export/dump/), CC BY 4.0. Auswahl der Spalten und Sortierung nach Bevölkerung. Lizenzhinweise liegen unter src/main/assets.
 - Testdateien sun.heic und time.heic aus [Timewall](https://github.com/bcyran/timewall/tree/758212999b9198dc7b14ae3d75d9e84c2797a909/tests/examples), MIT, Lizenz in src/test/resources. Nur in Tests enthalten.

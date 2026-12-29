@@ -1,6 +1,7 @@
 package app.daylight
 
 import android.graphics.*
+import android.view.MotionEvent
 import android.graphics.drawable.AdaptiveIconDrawable
 import java.io.File
 import org.junit.Assert.*
@@ -124,5 +125,34 @@ class RuntimeTest {
             part.recycle()
         }
         src.delete()
+    }
+
+    @Test fun pickerPinchAndCommit() {
+        val store=Storage(app)
+        val p=Paper(File(app.filesDir,"pictures/a"),"A",Schedule(Mode.APPEARANCE,emptyList(),0,1))
+        val gesture=PreviewGesture(p,2f)
+        fun event(action:Int,vararg xs:Float) {
+            val props=Array(xs.size) { MotionEvent.PointerProperties().apply { id=it;toolType=MotionEvent.TOOL_TYPE_FINGER } }
+            val coords=Array(xs.size) { MotionEvent.PointerCoords().apply { x=xs[it];y=400f } }
+            val e=MotionEvent.obtain(0L,0L,action,xs.size,props,coords,0,0,1f,1f,0,0,0,0)
+            gesture.update(e,400,800)
+            e.recycle()
+        }
+        event(MotionEvent.ACTION_DOWN,200f)
+        event(MotionEvent.ACTION_MOVE,120f)
+        assertTrue(gesture.crop.cx>.5f)
+        event(MotionEvent.ACTION_POINTER_DOWN or (1 shl 8),120f,240f)
+        event(MotionEvent.ACTION_MOVE,60f,300f)
+        assertEquals(2f,gesture.crop.zoom,.001f)
+        store.begin(p)
+        store.adjustPending(p,gesture.crop)
+        assertNull(store.get("current"))
+        store.finish(false)
+        assertNull(store.get("current"))
+        store.begin(p)
+        store.adjustPending(p,gesture.crop)
+        store.adjustPending(p,Crop())
+        store.finish(true)
+        assertEquals(gesture.crop,store.get("current")!!.crop)
     }
 }

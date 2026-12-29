@@ -1,3 +1,25 @@
+# Prüfprotokoll Daylight 1.3
+
+Paket app.daylight, versionCode 4, minSdk 29, targetSdk 35. Lokaler Release-Build, Lint für das Release, APK-Signatur, 16-KiB-Zipalign und Archivintegrität geprüft. Der Signaturschlüssel ist derselbe wie bei 1.2. Die Datei Daylight-1.3.apk.sha256 im Prüfarchiv enthält die Prüfsumme.
+
+## Cloud-Prüfung
+
+32 Tests erfolgreich, keine übersprungen. Die XML-Berichte enthalten die einzelnen Testfälle.
+
+- Robolectric unter API 34 mit nativer Grafik rendert die Compose-Oberfläche hell auf Englisch und dunkel auf Deutsch. Der Test zeichnet während des Ladens fortlaufend weitere Frames. Geprüft wurden Vorschau, Ziehen, Zoomregler, Aktivierungsschaltfläche, Hell-Dunkel-Paar, aktive Ansicht, Sammlungsraster und die Auswahl einer Kachel.
+- Ein Test mit abgeschalteten Animationen liefert zwei identische Importansichten bei unverändertem Fortschritt. Der animierte Test verfolgt die Farben im Himmel über einen Zyklus. Die MP4 zeigt 116 gerenderte Frames im Abstand von 64 ms mit simulierten Importfortschritten. Die Videobildrate ist keine Messung der Gerätedarstellung.
+- Die UI-Tests bestätigen die Anforderung von Haptik für den Regler und die Schaltfläche. Ein eigener Test prüft die zeitliche Sperre. Physische Stärke und Wiedergabe hängen vom Gerät und seinen Einstellungen ab.
+- Die Systemvorschau wurde mit synthetischen Android-Touch-Ereignissen für einen Finger und zwei Finger geprüft. Die Speicherprüfung deckt Bestätigen, Verwerfen und veraltete Eingaben ab. Sie ersetzt nicht die Ausführung des externen Systemdialogs.
+- Der Sammlungstest behält das zuvor aktive Set beim Wechsel, schützt das aktuelle Set und prüft das Entfernen eines anderen Sets. Die Fotos in den UI-Tests stammen aus demselben lokalen Testmotiv mit verschiedenen Ausschnitten.
+- Zählertests prüfen Sekunden und Minuten, wiederholte Bildindizes, beide Zeitumstellungen in Berlin, Vergleich mit minütlicher Sonnenstandsauswahl und Polartag. Der Akkutest prüft alle acht Kombinationen der drei Bedingungen für den Hinweis.
+- Die bisherigen Format-, Zeitplan-, Decoder-, Geometrie- und Symboltests sind enthalten. Die Instrumentierungstests wurden gebaut. Es gab kein verbundenes Android-Gerät.
+
+## Ausstehende Pixel-Prüfung
+
+Auf dem konkreten Telefon bleiben Installation und Update, HEIC-Hardwaredecoder, tatsächliche Gestenweitergabe durch den Android-Wallpaper-Dialog, Vibrationsgefühl, Systemoptionen für den Akku, Langzeitverbrauch, Frametimes und Neustartverhalten zu prüfen. Die folgenden älteren Messungen sind historisch.
+
+---
+
 # Prüfprotokoll Daylight 1.2
 
 Paket app.daylight, versionCode 3, minSdk 29, targetSdk 35. Release-Build, APK-Signatur v3 und ZIP-Integrität erfolgreich geprüft. Zertifikat wie in 1.0.

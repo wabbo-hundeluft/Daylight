@@ -26,17 +26,40 @@ class Model(app: Application) : AndroidViewModel(app) {
     var active by mutableStateOf(store.active())
     var issue by mutableStateOf<Issue?>(null)
     var panel by mutableStateOf<Panel?>(null)
+    var progress by mutableStateOf(0 to 0)
     var busy by mutableStateOf(false)
     var locating by mutableStateOf(false)
     private var work: Job? = null
-    init { store.clean() }
+    var gallery by mutableStateOf(false)
+    var collection by mutableStateOf(emptyList<Paper>())
+        private set
+    init {
+        current?.let(store::collect)
+        preview?.let(store::collect)
+        reload()
+        store.clean()
+    }
+    fun reload() { collection=store.library() }
+    fun open(p:Paper) {
+        store.stage(p)
+        preview=p
+    }
+    fun remove(p:Paper) {
+        if(store.forget(p)) {
+            reload()
+            viewModelScope.launch(Dispatchers.IO) { p.folder.deleteRecursively() }
+        }
+    }
 
     fun load(uri: Uri?) {
         if (uri == null) return
+        progress=0 to 0
         busy = true
         work = viewModelScope.launch {
             try {
-                val p = store.prepare(uri)
+                val p = store.prepare(uri) { done,total -> progress=done to total }
+                store.collect(p)
+                reload()
                 store.stage(p)
                 preview = p
             } catch (p: Problem) { issue = p.issue }
@@ -59,10 +82,13 @@ class Model(app: Application) : AndroidViewModel(app) {
             panel != null -> panel = null
             busy -> cancel()
             preview != null -> { preview = null; store.discard() }
+            gallery -> gallery=false
         }
     }
 
     fun complete(ok: Boolean) {
+        gallery=false
+        reload()
         if (store.get("pending") == null) {
             active = store.active()
             current = store.get("current")
@@ -72,6 +98,7 @@ class Model(app: Application) : AndroidViewModel(app) {
         active = store.active()
         val accepted = store.confirmed(ok)
         store.finish(accepted)
+        reload()
         if (accepted) {
             current = store.get("current")
             preview = null
@@ -109,6 +136,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         vm.active = vm.store.active()
+        vm.reload()
         if (vm.store.get("pending") != null && vm.store.confirmed(false)) vm.complete(false)
         vm.current = vm.store.get("current")
         vm.preview = vm.store.get("preview")
