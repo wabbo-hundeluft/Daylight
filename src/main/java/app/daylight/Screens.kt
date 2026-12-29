@@ -60,10 +60,11 @@ private data class Page(val paper:Paper?,val preview:Boolean,val busy:Boolean,va
         if (busy) {
             LoadingStatus(progress.first,progress.second)
         } else {
-            Copy("Daylight",32,true,center=true)
+            Copy(words("A wallpaper that changes with your day.",if(large)"Dein Tag in Bildern." else "Dein Wallpaper lebt mit dem Tag."),
+                32,true,center=true,modifier=Modifier.padding(horizontal=8.dp))
             Spacer(Modifier.height(16.dp))
-            Copy(words("Dynamic macOS wallpapers for Android.","Dynamische macOS-Wallpaper für Android."),
-                color=muted,center=true,modifier=Modifier.padding(horizontal=16.dp))
+            Copy(words("Bring your dynamic macOS wallpaper to Android.","Importiere ein dynamisches macOS-Wallpaper für dein Android-Smartphone."),
+                color=muted,center=true,modifier=Modifier.padding(horizontal=8.dp))
         }
     }
     Column(Modifier.padding(start=24.dp,end=24.dp,top=16.dp)) {
