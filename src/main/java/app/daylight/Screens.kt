@@ -13,6 +13,8 @@ import androidx.compose.ui.platform.*
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.*
 import kotlinx.coroutines.delay
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.time.ZonedDateTime
 import java.util.Locale
 
@@ -67,14 +69,20 @@ import java.util.Locale
 @Composable private fun ColumnScope.Detail(p: Paper, preview: Boolean, active: Boolean, back: ()->Unit,
                                             choose: ()->Unit, activate: ()->Unit) {
     var now by remember { mutableStateOf(ZonedDateTime.now()) }
-    LaunchedEffect(Unit) {
-        while(true) {
-            delay(60000 - System.currentTimeMillis()%60000)
-            now = ZonedDateTime.now()
-        }
-    }
+    val lifecycle by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+    val visible = lifecycle.isAtLeast(Lifecycle.State.STARTED)
     val dark = isSystemInDarkTheme()
     var minute by rememberSaveable { mutableIntStateOf(-1) }
+    LaunchedEffect(visible,p,dark,minute < 0) {
+        if (!visible || minute >= 0) return@LaunchedEffect
+        while (true) {
+            now = ZonedDateTime.now()
+            val next = p.schedule.plan(now,dark,p.place).nextMillis ?: break
+            val ms = System.currentTimeMillis()
+            val deadline = if (preview) minOf(next,ms - ms%60000 + 60000) else next
+            delay((deadline-ms).coerceAtLeast(1L))
+        }
+    }
     var appearance by rememberSaveable { mutableIntStateOf(-1) }
     val night = if (appearance < 0) dark else appearance == 1
     val instant = if (minute < 0) now else now.withHour(minute/60).withMinute(minute%60).withSecond(0)
@@ -94,7 +102,7 @@ import java.util.Locale
         val area = if (short) Modifier.verticalScroll(rememberScrollState()) else Modifier
         Column(area.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(16.dp)) {
             val bounds = if(short) Modifier.height((this@BoxWithConstraints.maxHeight*.45f).coerceAtLeast(150.dp)) else Modifier.weight(1f)
-            Photo(p.image(index),bounds.fillMaxWidth())
+            if (visible) Photo(p.image(index),bounds.fillMaxWidth()) else Spacer(bounds.fillMaxWidth())
             Column(verticalArrangement=Arrangement.spacedBy(4.dp)) {
                 Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)) {
                     Copy(p.title,26,true,modifier=Modifier.weight(1f))

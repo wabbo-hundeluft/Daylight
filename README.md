@@ -1,4 +1,4 @@
-# Daylight für Android
+# Daylight 1.1 für Android
 
 Native Offline-App für ein dynamisches macOS-Wallpaper. Die Oberfläche folgt dem freigegebenen [Kite-Design](https://kite.new/p/fi4s59q5fvvwc47m). Daylight ist der lokale App-Name. Die App hat keine Internetberechtigung, keine Analysefunktion und keinen Hintergrund-Standortzugriff.
 
@@ -48,13 +48,23 @@ Schutzgrenzen umfassen 1 GiB Eingabedaten, 2 MB XMP, höchstens 96 referenzierte
 
 Bei h24 gilt der letzte Zeitpunkt vor oder zur lokalen Uhrzeit, mit Rücksprung zum letzten Eintrag des Vortags. Der Zeitanteil bezieht sich auf die lokale Wanduhr einschließlich Sommerzeit. Bei solar liefert commons-suncalc Höhe und Azimut. Die App ordnet die Höhe der aufsteigenden oder absteigenden Folge zu und berücksichtigt die Extrema. Das ist eine eigene Näherung an das Verhalten von macOS. apr folgt dem Android-Nachtmodus. Ein Slider verändert ausschließlich lokale Vorschauzustände.
 
-Sichtbare, zeitabhängige Engines prüfen zur nächsten Minutengrenze. Sie dekodieren nur bei einem Bildwechsel oder notwendigem Neuzeichnen. Bei Unsichtbarkeit entfällt der Timer. Zeit-, Zeitzonen- und Konfigurationswechsel lösen eine neue Prüfung aus. Es gibt keine periodischen Wakeups per Alarm oder WorkManager und kein Standort-Tracking. Bei Reisen bleibt die einmal gewählte Position erhalten, bis das Wallpaper neu eingerichtet wird.
+Die aktive WallpaperService-Engine arbeitet ereignisgesteuert. Bei h24 plant sie den nächsten lokalen Schaltpunkt sekundengenau und prüft vorherige Zeitzonen-Offsetwechsel. Bei apr reagiert sie auf Theme-Wechsel ganz ohne Zeittakt. Bei solar bestimmt sie einen Prüfzeitpunkt zwischen der nächsten und der 30. Minutengrenze. Grundlage sind der Abstand zum nächstbesten Motiv, die mit dem Breitengrad abnehmende vertikale Winkelgeschwindigkeit und der Abstand zu Horizont und Meridian. Das Verfahren ist eine Näherung. Die erste Version wählte jede Minute neu.
+
+Bei ausgeschaltetem Display oder unsichtbarem Hintergrund werden die geplanten Aufrufe entfernt. Android kann weiterhin eine einmalige Zeichnung für eine neu angelegte Surface anfordern. Bei Rückkehr, Displayaktivierung, Datums-, Uhrzeit-, Zeitzonen- oder Konfigurationswechsel bestimmt die Engine das aktuelle Motiv aus der tatsächlichen Zeit. Sie spielt keine verpassten Bilder nach. Eine Generationsnummer verwirft veraltete Aufträge. Bei Fehlern folgen Wiederholungen mit wachsendem Abstand von 0,5 Sekunden bis höchstens fünf Minuten, solange das Wallpaper sichtbar ist.
+
+Android verwaltet den Prozess. Ein Prozessende ist möglich und beim erneuten Binden liest die Engine das bestätigte Wallpaper aus dem privaten Speicher. Es gibt keinen zusätzlichen Dauerprozess, keinen Wake-Lock, keine Alarme und kein Standort-Tracking. Die App fragt keine Ausnahme vom Energiesparen an. Die Zeitanzeige der Vorschau pausiert, sobald die Activity nicht mehr sichtbar ist.
+
+Alle Engines eines Dienstes teilen einen Hintergrundthread für die Bilddekodierung. Ein Cache hält den bereits geparsten Zeitplan bis zur Änderung der gespeicherten Daten. Die JPEG-Dekodierung passt den Zielausschnitt an die tatsächliche Surface an. Die normale Zielgröße ist auf rund 4,6 Megapixel für die Engine bzw. 2,8 Megapixel für die App-Vorschau begrenzt. Die Engine gibt ihre Bitmap direkt nach der Zeichnung frei. Android kann intern zusätzlichen temporären Speicher verwenden.
+
+### App-Symbol
+
+Das adaptive Launcher-Icon enthält eine deckende schwarze Hintergrundfläche und eine separate weiße Vektorebene. Normales und rundes Symbol verweisen auf dieselbe Ressource. Die tatsächliche Form legt der Launcher fest. Bei ausdrücklich eingeschalteten Themensymbolen darf Android die monochrome Ebene mit Systemfarben darstellen.
 
 ### Aktivierung und Datenschutz
 
 Die App unterscheidet current, preview und pending. Metadaten liegen in privaten SharedPreferences, Bilder in getrennten UUID-Verzeichnissen. Das System sieht die vorgemerkten Bilder in der Vorschau. Die aktive Engine verwendet den bestätigten Satz. Dieselbe App-Komponente kann bereits vor einem Wechsel aktiv sein. Die Rückkehr wird daher anhand von Dienststatus, Android-Ergebnis und gegebenenfalls geänderter Wallpaper-ID geprüft. Bei fehlender Bestätigung bleibt die bisherige Auswahl erhalten. Ein von außen ersetztes Wallpaper lässt sich reaktivieren. Android kann je nach Version und Hersteller abweichende Ergebnisse liefern.
 
-Ab Android 14 nutzt die App eine eng gefasste Sichtbarkeitsdeklaration für WallpaperService. Auf älteren Systemen zählt zusätzlich eine gebundene echte Engine. Es gibt keine allgemeine Paketabfrage. Das Android-Backup ist deaktiviert. Der Standort wird nur bei Bedarf grob abgefragt, auf ein Zehntelgrad gerundet und lokal zusammen mit dem Set gespeichert. Der Fallback durchsucht eine eingebettete Liste von Städten. Es gibt keine Online-Geokodierung.
+Ab Android 14 nutzt die App eine eng gefasste Sichtbarkeitsdeklaration für WallpaperService. Auf älteren Systemen zählt zusätzlich eine gebundene echte Engine. Es gibt keine allgemeine Paketabfrage. Das Android-Backup ist deaktiviert. Der Standort wird nur bei Bedarf grob abgefragt, auf ein Zehntelgrad gerundet und lokal zusammen mit dem Set gespeichert. Bei Reisen bleibt die einmal gewählte Position erhalten, bis das Wallpaper neu eingerichtet wird. Der Fallback durchsucht eine eingebettete Liste von Städten. Es gibt keine Online-Geokodierung.
 
 ## Abhängigkeiten und Lizenzen
 

@@ -76,8 +76,18 @@ class Storage(private val ctx: Context) {
                 runCatching { manager.wallpaperInfo?.packageName == ctx.packageName }.getOrDefault(false))
     }
 
-    fun get(key: String) = prefs.getString(key,null)?.let {
-        runCatching { Paper.decode(root,it) }.getOrNull()
+    private val cache = mutableMapOf<String, Pair<String,Paper>>()
+
+    @Synchronized fun get(key: String): Paper? {
+        val raw = prefs.getString(key,null)
+        if (raw == null) {
+            cache.remove(key)
+            return null
+        }
+        cache[key]?.let { if (it.first == raw) return it.second }
+        val paper = runCatching { Paper.decode(root,raw) }.getOrNull() ?: return null
+        cache[key] = raw to paper
+        return paper
     }
     fun stage(p: Paper) {
         prefs.edit().putString("preview",p.encode()).apply()

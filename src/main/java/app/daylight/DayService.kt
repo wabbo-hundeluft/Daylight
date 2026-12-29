@@ -9,12 +9,47 @@ import android.view.SurfaceHolder
 import java.time.ZonedDateTime
 import kotlin.math.max
 
-class DayService : WallpaperService() {
+class DayService : WallpaperService(), SharedPreferences.OnSharedPreferenceChangeListener {
     companion object {
         internal var bound = 0
             private set
     }
+
     private val engines = mutableSetOf<DayEngine>()
+    private val store by lazy { Storage(this) }
+    // Serialize full-sized decodes across home, lock screen and Android's preview.
+    private val thread = HandlerThread("Wallpaper draw",Process.THREAD_PRIORITY_BACKGROUND)
+    private var screenOn = true
+    private val receiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context, intent: Intent) {
+            when (intent.action) {
+                Intent.ACTION_SCREEN_OFF -> screenOn = false
+                Intent.ACTION_SCREEN_ON -> screenOn = true
+            }
+            engines.forEach { it.refresh() }
+        }
+    }
+
+    override fun onCreate() {
+        super.onCreate()
+        thread.start()
+        screenOn = getSystemService(PowerManager::class.java).isInteractive
+        store.prefs.registerOnSharedPreferenceChangeListener(this)
+        registerReceiver(receiver, IntentFilter().apply {
+            addAction(Intent.ACTION_TIME_CHANGED)
+            addAction(Intent.ACTION_TIMEZONE_CHANGED)
+            addAction(Intent.ACTION_DATE_CHANGED)
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+        })
+    }
+
+    override fun onSharedPreferenceChanged(prefs: SharedPreferences?, key: String?) {
+        engines.forEach {
+            if (key == null || key == "current" || (key == "pending" && it.preview)) it.refresh()
+        }
+    }
+
     override fun onCreateEngine(): Engine = DayEngine()
 
     override fun onConfigurationChanged(newConfig: Configuration) {
@@ -22,21 +57,27 @@ class DayService : WallpaperService() {
         engines.forEach { it.refresh() }
     }
 
-    private inner class DayEngine : Engine(), SharedPreferences.OnSharedPreferenceChangeListener {
-        private val store = Storage(this@DayService)
-        private val thread = HandlerThread("Wallpaper draw",Process.THREAD_PRIORITY_BACKGROUND).apply { start() }
+    override fun onDestroy() {
+        unregisterReceiver(receiver)
+        store.prefs.unregisterOnSharedPreferenceChangeListener(this)
+        super.onDestroy()
+        thread.quitSafely()
+    }
+
+    private inner class DayEngine : Engine() {
+        // A separate Handler per Engine keeps callback cancellation independent.
         private val worker = Handler(thread.looper)
         private val paint = Paint(Paint.FILTER_BITMAP_FLAG)
-        private var last = ""
-        @Volatile private var surfaceVersion = 0
+        private var last: String? = null
         private var drawnVersion = -1
-        @Volatile private var showing = false
-        @Volatile private var ready = false
+        private var surfaceVersion = 0
+        private var showing = false
+        private var ready = false
+        private var width = 0
+        private var height = 0
         @Volatile private var generation = 0
-        private var preview = false
-        private val receiver = object : BroadcastReceiver() {
-            override fun onReceive(context: Context, intent: Intent) = refresh()
-        }
+        var preview = false
+            private set
 
         override fun onCreate(surfaceHolder: SurfaceHolder) {
             super.onCreate(surfaceHolder)
@@ -44,27 +85,20 @@ class DayService : WallpaperService() {
             if (!preview) bound++
             engines += this
             setOffsetNotificationsEnabled(false)
-            store.prefs.registerOnSharedPreferenceChangeListener(this)
-            registerReceiver(receiver, IntentFilter().apply {
-                addAction(Intent.ACTION_TIME_CHANGED)
-                addAction(Intent.ACTION_TIMEZONE_CHANGED)
-                addAction(Intent.ACTION_DATE_CHANGED)
-            })
-        }
-
-        override fun onSharedPreferenceChanged(prefs: SharedPreferences?, key: String?) {
-            if (key == "current" || preview) refresh()
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
             showing = visible
-            if (visible && !preview && store.get("pending") != null && store.confirmed(false))
+            if (visible && !preview && store.prefs.contains("pending") && store.confirmed(false))
                 store.finish(true)
             refresh()
         }
+
         override fun onSurfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
             super.onSurfaceChanged(holder,format,width,height)
-            ready = true
+            this.width = width
+            this.height = height
+            ready = width > 0 && height > 0
             refresh(true)
         }
         override fun onSurfaceRedrawNeeded(holder: SurfaceHolder) = refresh(true)
@@ -78,50 +112,73 @@ class DayService : WallpaperService() {
             if (force) surfaceVersion++
             val token = ++generation
             worker.removeCallbacksAndMessages(null)
-            if (ready && (showing || force)) worker.post { render(token,force) }
+            val live = screenOn && showing
+            if (!ready || (!live && !force)) return
+            val version = surfaceVersion
+            val w = width
+            val h = height
+            worker.post { render(token,version,w,h,live) }
         }
 
-        private fun render(token: Int, force: Boolean, attempts: Int = 0) {
-            if (generation != token || !ready) return
-            val paper = (if (preview) store.get("pending") else null) ?: store.get("current")
-            val now = ZonedDateTime.now()
-            val index = paper?.schedule?.select(now,nightMode(),paper.place)
-            val path = if (index != null) paper.image(index).path else ""
-            val version = surfaceVersion
-            if (force || version != drawnVersion || path != last || last.isEmpty()) {
-                val bitmap = try {
-                    if (path.isEmpty()) null else BitmapFactory.decodeFile(path)
-                } catch (_: OutOfMemoryError) { null }
-                try {
-                    if (generation != token || !ready) return
-                    val holder = surfaceHolder
-                    val canvas = holder.lockCanvas() ?: run {
-                        if (showing && attempts < 3)
-                            worker.postDelayed({ render(token,true,attempts+1) },250)
-                        return
-                    }
+        private fun render(token: Int, version: Int, w: Int, h: Int, live: Boolean, failures: Int = 0) {
+            if (generation != token) return
+            var next: Long? = null
+            var success = false
+            try {
+                val paper = (if (preview) store.get("pending") else null) ?: store.get("current")
+                val plan = paper?.schedule?.plan(ZonedDateTime.now(),nightMode(),paper.place)
+                next = plan?.nextMillis
+                val file = if (plan != null) paper.image(plan.index) else null
+                if (version == drawnVersion && last == file?.path) {
+                    success = true
+                } else {
+                    val bitmap = file?.let { FrameDecoder.load(it,w,h,4_600_000) }
                     try {
-                        canvas.drawColor(Color.rgb(24,24,24))
-                        if (bitmap == null) {
-                            paint.color = Color.WHITE
-                            paint.textSize = android.util.TypedValue.applyDimension(android.util.TypedValue.COMPLEX_UNIT_SP,17f,resources.displayMetrics)
-                            paint.textAlign = Paint.Align.CENTER
-                            canvas.drawText(getString(R.string.open_app),canvas.width/2f,canvas.height/2f,paint)
-                        } else {
-                            val scale = max(canvas.width.toFloat()/bitmap.width,canvas.height.toFloat()/bitmap.height)
-                            val x = (canvas.width - scale*bitmap.width)/2
-                            val y = (canvas.height - scale*bitmap.height)/2
-                            canvas.drawBitmap(bitmap,null,RectF(x,y,canvas.width-x,canvas.height-y),paint)
-                            last = path
-                            drawnVersion = version
+                        // Keep the last good frame on transient I/O or surface failures.
+                        if (token != generation) return
+                        if (file == null || bitmap != null) {
+                            success = draw(bitmap)
+                            if (success) {
+                                last = file?.path
+                                drawnVersion = version
+                            }
                         }
-                    } finally { holder.unlockCanvasAndPost(canvas) }
-                } catch (_: RuntimeException) { last = "" }
-                finally { bitmap?.recycle() }
+                    } finally { bitmap?.recycle() }
+                }
+            } catch (_: RuntimeException) {
+                // A surface may be replaced between lockCanvas and unlockCanvasAndPost.
             }
-            if (token == generation && ready && showing && paper != null && paper.schedule.mode != Mode.APPEARANCE) {
-                worker.postDelayed({ render(token,false) },60000L - System.currentTimeMillis() % 60000L)
+            if (!live || token != generation) return
+            val delay = if (!success) {
+                minOf(300_000L, 500L shl failures.coerceAtMost(10))
+            } else {
+                val deadline = next ?: return
+                (deadline - System.currentTimeMillis()).coerceAtLeast(1L)
             }
+            worker.postDelayed({
+                render(token,version,w,h,true,if (success) 0 else failures + 1)
+            },delay)
+        }
+
+        private fun draw(bitmap: Bitmap?): Boolean {
+            val holder = surfaceHolder
+            val canvas = holder.lockCanvas() ?: return false
+            try {
+                if (bitmap == null) {
+                    canvas.drawColor(Color.BLACK)
+                    paint.color = Color.WHITE
+                    paint.textSize = android.util.TypedValue.applyDimension(
+                        android.util.TypedValue.COMPLEX_UNIT_SP,17f,resources.displayMetrics)
+                    paint.textAlign = Paint.Align.CENTER
+                    canvas.drawText(getString(R.string.open_app),canvas.width/2f,canvas.height/2f,paint)
+                } else {
+                    val scale = max(canvas.width.toFloat()/bitmap.width,canvas.height.toFloat()/bitmap.height)
+                    val x = (canvas.width - scale*bitmap.width)/2
+                    val y = (canvas.height - scale*bitmap.height)/2
+                    canvas.drawBitmap(bitmap,null,RectF(x,y,canvas.width-x,canvas.height-y),paint)
+                }
+            } finally { holder.unlockCanvasAndPost(canvas) }
+            return true
         }
 
         override fun onDestroy() {
@@ -129,9 +186,6 @@ class DayService : WallpaperService() {
             refresh()
             if (!preview) bound--
             engines -= this
-            unregisterReceiver(receiver)
-            store.prefs.unregisterOnSharedPreferenceChangeListener(this)
-            thread.quitSafely()
             super.onDestroy()
         }
     }

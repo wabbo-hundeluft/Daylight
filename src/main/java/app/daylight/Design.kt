@@ -1,6 +1,8 @@
 package app.daylight
 
-import android.graphics.BitmapFactory
+import androidx.compose.ui.layout.onSizeChanged
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import androidx.compose.animation.Crossfade
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.*
@@ -85,21 +87,23 @@ val primary @Composable get() = MaterialTheme.colorScheme.primary
     }
 }
 
+private val previewDecode = Mutex()
+
 @Composable fun Photo(file: File, modifier: Modifier) {
     var image by remember { mutableStateOf<ImageBitmap?>(null) }
-    val target = LocalConfiguration.current.screenWidthDp * LocalDensity.current.density
-    LaunchedEffect(file) {
-        image = withContext(Dispatchers.IO) {
-            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-            BitmapFactory.decodeFile(file.path,opts)
-            opts.inJustDecodeBounds = false
-            while (opts.outWidth / opts.inSampleSize.coerceAtLeast(1) > target*2 && target > 0) {
-                opts.inSampleSize = opts.inSampleSize.coerceAtLeast(1)*2
+    var size by remember { mutableStateOf(IntSize.Zero) }
+    LaunchedEffect(file,size) {
+        val target = size
+        if (target.width <= 0 || target.height <= 0) return@LaunchedEffect
+        val next = withContext(Dispatchers.IO) {
+            previewDecode.withLock {
+                ensureActive()
+                FrameDecoder.load(file,target.width,target.height,2_800_000)?.asImageBitmap()
             }
-            BitmapFactory.decodeFile(file.path,opts)?.asImageBitmap()
         }
+        if (next != null) image = next
     }
-    Box(modifier.clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
+    Box(modifier.onSizeChanged { size = it }.clip(RoundedCornerShape(20.dp)).background(MaterialTheme.colorScheme.surfaceVariant)) {
         Crossfade(image,Modifier.fillMaxSize(),animationSpec=tween(280),label="Light") {
             if (it != null) Image(it,null,Modifier.fillMaxSize(),contentScale=ContentScale.Crop)
         }
