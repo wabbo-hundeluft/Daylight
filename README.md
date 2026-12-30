@@ -48,4 +48,4 @@ The connected device test requires an Android device. Release builds need your o
 
 ## License
 
-See the notices in `src/main/assets` and the [native decoder notes](native/README.md) for dependency licenses.
+Daylight’s original source code is licensed under the [Apache License 2.0](LICENSE). Third-party components retain their own licenses. In particular, the bundled FFmpeg-based HEVC decoder is covered by the LGPL 2.1 or later. See the [native decoder notes](native/README.md) and notices in `src/main/assets` for details.

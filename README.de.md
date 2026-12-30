@@ -111,7 +111,10 @@ Die App unterscheidet current, preview und pending. Metadaten liegen in privaten
 
 Ab Android 14 nutzt die App eine eng gefasste Sichtbarkeitsdeklaration für WallpaperService. Auf älteren Systemen zählt zusätzlich eine gebundene echte Engine. Es gibt keine allgemeine Paketabfrage. Das Android-Backup ist deaktiviert. Der Standort wird nur bei Bedarf grob abgefragt, auf ein Zehntelgrad gerundet und lokal zusammen mit dem Set gespeichert. Bei Reisen bleibt die einmal gewählte Position erhalten, bis das Wallpaper neu eingerichtet wird. Der Fallback durchsucht eine eingebettete Liste von Städten. Es gibt keine Online-Geokodierung.
 
-## Abhängigkeiten und Lizenzen
+## Lizenz und Abhängigkeiten
+
+Daylights eigener Quellcode steht unter der [Apache-Lizenz 2.0](LICENSE). Für Bestandteile von Drittanbietern gelten weiterhin deren eigene Lizenzen. Insbesondere unterliegt der mitgelieferte FFmpeg-basierte HEVC-Decoder der LGPL 2.1 oder neuer. Einzelheiten stehen in den [Hinweisen zum nativen Decoder](native/README.md) und unter `src/main/assets`.
+
 
 - Kotlin 2.1.20, Android Gradle Plugin 8.9.1, AndroidX Activity Compose 1.10.1, Compose UI und Foundation 1.7.8, Material 3 1.3.2, Lifecycle 2.8.7, Coroutines und commons-suncalc 3.11 unter Apache 2.0. Die Material-Komponenten verwenden ein eigenes Farbschema.
 - DM Sans unter SIL OFL 1.1. Das Dünenfoto für die Startillustration stammt von [Aleksander Stypczynski](https://unsplash.com/photos/f2DdPls2xHg). Für die zweite Karte verwendet Compose eine Farbmatrix. Keine Apple-Wallpaper sind eingebettet.
