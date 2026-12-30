@@ -27,7 +27,7 @@ class DayService : WallpaperService(), SharedPreferences.OnSharedPreferenceChang
                 Intent.ACTION_SCREEN_OFF -> screenOn = false
                 Intent.ACTION_SCREEN_ON -> screenOn = true
             }
-            engines.forEach { it.refresh() }
+            engines.forEach { it.refresh(waking = intent.action == Intent.ACTION_SCREEN_ON) }
         }
     }
 
@@ -72,6 +72,9 @@ class DayService : WallpaperService(), SharedPreferences.OnSharedPreferenceChang
         private var last: String? = null
         private var lastCrop: Crop? = null
         private var drawnVersion = -1
+        private var refineDrawnFrame = false
+        // Kept until a frame is posted so overlapping wake callbacks can replace a pending draw.
+        @Volatile private var quickFrame = true
         private var surfaceVersion = 0
         private var showing = false
         private var ready = false
@@ -127,6 +130,7 @@ class DayService : WallpaperService(), SharedPreferences.OnSharedPreferenceChang
         }
 
         override fun onVisibilityChanged(visible: Boolean) {
+            if (visible && !showing) quickFrame = true
             showing = visible
             if (visible && !preview && store.prefs.contains("pending") && store.confirmed(false))
                 store.finish(true)
@@ -147,7 +151,8 @@ class DayService : WallpaperService(), SharedPreferences.OnSharedPreferenceChang
             super.onSurfaceDestroyed(holder)
         }
 
-        fun refresh(force: Boolean = false) {
+        fun refresh(force: Boolean = false, waking: Boolean = false) {
+            if (waking) quickFrame = true
             if (force) surfaceVersion++
             val token = ++generation
             worker.removeCallbacksAndMessages(null)
@@ -189,11 +194,22 @@ class DayService : WallpaperService(), SharedPreferences.OnSharedPreferenceChang
                         }
                     }
                     val cached=overview
-                    val bitmap = cached ?: file?.let {
-                        val original = if (!preview && paper!=null && plan!=null)
-                            OriginalFrame.load(paper,plan.index,w,h) { token==generation } else null
-                        if (token!=generation) { original?.recycle(); return }
-                        original ?: FrameDecoder.load(it,w,h,4_600_000,requireNotNull(paper).crop)
+                    val fast = quickFrame && !preview
+                    var usedQuickFrame = false
+                    val bitmap = cached ?: file?.let decode@{
+                        val activePaper = requireNotNull(paper)
+                        val crop = activePaper.crop
+                        if (fast) {
+                            FrameDecoder.load(it,w,h,4_600_000,crop)?.let { quick ->
+                                usedQuickFrame = true
+                                return@decode quick
+                            }
+                        }
+                        if (token != generation) return
+                        val original = if (!preview && plan != null)
+                            OriginalFrame.load(activePaper,plan.index,w,h) { token == generation } else null
+                        if (token != generation) { original?.recycle(); return }
+                        original ?: if (!fast) FrameDecoder.load(it,w,h,4_600_000,crop) else null
                     }
                     try {
                         // Keep the last good frame on transient I/O or surface failures.
@@ -204,9 +220,17 @@ class DayService : WallpaperService(), SharedPreferences.OnSharedPreferenceChang
                                 last = file?.path
                                 lastCrop = framing
                                 drawnVersion = version
+                                refineDrawnFrame = usedQuickFrame
                             }
                         }
                     } finally { if(cached==null) bitmap?.recycle() }
+                }
+                if (success && token == generation) {
+                    if (live) quickFrame = false
+                    if (live && refineDrawnFrame && paper != null && plan != null) {
+                        // Let the first frame reach the screen before decoding the original.
+                        worker.postDelayed({ refine(token,paper,plan.index,w,h) }, 120L)
+                    }
                 }
             } catch (_: RuntimeException) {
                 // A surface may be replaced between lockCanvas and unlockCanvasAndPost.
@@ -221,6 +245,21 @@ class DayService : WallpaperService(), SharedPreferences.OnSharedPreferenceChang
             worker.postDelayed({
                 render(token,version,w,h,true,if (success) 0 else failures + 1)
             },delay)
+        }
+
+        private fun refine(token: Int, paper: Paper, index: Int, w: Int, h: Int) {
+            if (token != generation) return
+            val sharp = OriginalFrame.load(paper,index,w,h) { token == generation }
+            try {
+                if (token == generation) {
+                    if (sharp != null) draw(sharp,null)
+                    refineDrawnFrame = false
+                }
+            } catch (_: RuntimeException) {
+                // A surface refresh will request the current frame again.
+            } finally {
+                sharp?.recycle()
+            }
         }
 
         private fun draw(bitmap: Bitmap?, framing:Crop?): Boolean {
