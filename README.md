@@ -1,6 +1,15 @@
-# Daylight 1.5.1 für Android
+# Daylight for Android
 
-Native Android-App für dynamische macOS-Wallpaper. Import, Sammlung und Wallpaper funktionieren offline. Die Oberfläche entwickelt das freigegebene [Kite-Design](https://kite.new/p/fi4s59q5fvvwc47m) weiter. [Gestaltung und Interaktion](GESTALTUNG.md) beschreibt Referenzen, Animation und Haptik. Daylight ist der lokale App-Name. Nur die optionale GitHub-Updateprüfung verwendet die Internetberechtigung. Es gibt keine Analysefunktion und keinen Hintergrund-Standortzugriff.
+[![Download Daylight 1.5.1](https://img.shields.io/badge/Download-Daylight%201.5.1-ECC00F?style=for-the-badge&logo=android&logoColor=black)](https://github.com/wabbo-hundeluft/Daylight/releases/latest)
+
+Daylight creates dynamic wallpapers from your own images. Build a wallpaper collection, choose the crop, and let each image change throughout the day. The app works offline.
+
+## Screenshots
+
+| Home | Collection | Active wallpaper |
+|:--:|:--:|:--:|
+| ![Daylight home screen](docs/screenshots/home.png) | ![Wallpaper collection](docs/screenshots/collection.png) | ![Active wallpaper and next-change timer](docs/screenshots/active-wallpaper.png) |
+
 
 ## Installation und Benutzung
 
