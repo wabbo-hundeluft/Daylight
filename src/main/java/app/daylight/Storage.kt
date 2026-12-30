@@ -171,6 +171,10 @@ class Storage(private val ctx: Context) {
                 }
             } ?: throw Problem(Issue.DAMAGED)
             val container = Heif.inspect(copy)
+            val primary=RandomAccessFile(copy,"r").use {
+                it.seek(container.primaryOffset)
+                if (container.wide) it.readInt() else it.readUnsignedShort()
+            }
             val paper = Paper(dir,title,container.schedule)
             val indices=paper.schedule.indices
             progress(0,indices.size)
@@ -178,7 +182,7 @@ class Storage(private val ctx: Context) {
                 ensureActive()
                 if (dir.usableSpace < 24L*1024*1024) throw Problem(Issue.STORAGE)
                 container.pointAt(copy,index)
-                val bitmap = decode(copy)
+                val bitmap = decode(copy,container.grids[index])
                 try {
                     ensureActive()
                     paper.image(index).outputStream().buffered().use {
@@ -187,6 +191,8 @@ class Storage(private val ctx: Context) {
                 } finally { bitmap.recycle() }
                 progress(position+1,indices.size)
             }
+            container.pointAt(copy,container.images.indexOf(primary))
+            if(!copy.renameTo(File(dir,"original.heic"))) throw Problem(Issue.STORAGE)
             success = true
             paper
         } catch (e: CancellationException) { throw e }
@@ -200,8 +206,14 @@ class Storage(private val ctx: Context) {
         }
     }
 
-    private fun decode(copy: File): Bitmap {
+    private suspend fun decode(copy: File, grid: TileGrid?): Bitmap {
         val limit = ctx.resources.displayMetrics.let { max(it.widthPixels,it.heightPixels).coerceIn(1920,3000) }
+        if (grid?.preferSoftware==true) {
+            try { return grid.render(copy,limit) }
+            catch (e: CancellationException) { throw e }
+            catch (_: LinkageError) { /* Platform-only ABI */ }
+            catch (_: Exception) { /* Try the platform decoder below. */ }
+        }
         return try {
             ImageDecoder.decodeBitmap(ImageDecoder.createSource(copy)) { d, info, _ ->
                 d.allocator = ImageDecoder.ALLOCATOR_SOFTWARE

@@ -1,3 +1,11 @@
+# Prüfprotokoll Daylight 1.5.1
+
+Alle 38 automatisierten Tests liefen in der Cloud ohne Fehler oder übersprungene Fälle. Der Release-Build einschließlich Lint und der Build der Gerätetests waren erfolgreich. Die APK verwendet das Signaturzertifikat von 1.5.0. Die nativen Bibliotheken für alle vier Android-Architekturen und die Ausrichtung der APK für 16-KB-Speicherseiten wurden geprüft.
+
+Der Importtest nutzt die privat bereitgestellte Block.heic mit 6000 × 4584 Pixeln und eine daraus erzeugte Testdatei mit 10.240 × 5.760 Pixeln. Für beide Formate prüft der Test acht unterschiedliche Tagesphasen, den unveränderten Inhalt der gespeicherten HEIC-Kopie und die Ausgabe in Bildschirmauflösung. Ein Test mit gelöschter JPEG-Vorschau prüft den gezoomten Ausschnitt direkt aus den Originalkacheln. Die privaten Dateien sind außerhalb des Quellpakets und der APK.
+
+Die Ausführung des Android-Wallpaper-Dienstes mit dem nativen Decoder, die Übergabe aus der Systemvorschau und die Messung von Laufzeit, Speicherbedarf und Akkuverbrauch auf Pixel-Hardware stehen noch aus.
+
 # Prüfprotokoll Daylight 1.5.0
 
 Die Release-APK mit versionCode 8 verwendet das Signaturzertifikat von 1.4.2. Der Release-Build und der Build der Gerätetests waren erfolgreich.

@@ -189,7 +189,12 @@ class DayService : WallpaperService(), SharedPreferences.OnSharedPreferenceChang
                         }
                     }
                     val cached=overview
-                    val bitmap = cached ?: file?.let { FrameDecoder.load(it,w,h,4_600_000,requireNotNull(paper).crop) }
+                    val bitmap = cached ?: file?.let {
+                        val original = if (!preview && paper!=null && plan!=null)
+                            OriginalFrame.load(paper,plan.index,w,h) { token==generation } else null
+                        if (token!=generation) { original?.recycle(); return }
+                        original ?: FrameDecoder.load(it,w,h,4_600_000,requireNotNull(paper).crop)
+                    }
                     try {
                         // Keep the last good frame on transient I/O or surface failures.
                         if (token != generation) return

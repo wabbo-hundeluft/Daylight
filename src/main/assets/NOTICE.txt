@@ -14,3 +14,11 @@ Offline city data © GeoNames, https://www.geonames.org/
 https://download.geonames.org/export/dump/cities15000.zip
 CC BY 4.0, https://creativecommons.org/licenses/by/4.0/
 Modified by selecting name, country, latitude, longitude and sorting by population.
+
+Daylight uses libavcodec and libavutil from FFmpeg 8.1.4, copyright the
+FFmpeg developers, under GNU LGPL version 2.1 or later (LGPL-2.1.txt).
+https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz
+libdaytile.so includes this code and the Daylight JNI adapter. Sources,
+rebuild and relinking instructions accompany the app in native/README.md.
+Modification for personal use and reverse engineering to debug those
+modifications are permitted under the LGPL.

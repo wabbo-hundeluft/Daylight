@@ -8,6 +8,7 @@ enum class Issue { FORMAT, STATIC, DAMAGED, METADATA, DECODE, STORAGE, CANCELED,
 class Problem(val issue: Issue) : IOException(issue.name)
 
 data class Container(val schedule: Schedule, val images: List<Int>, val primaryOffset: Long, val wide: Boolean) {
+    internal var grids: Map<Int,TileGrid> = emptyMap()
     // Change only the disposable SAF copy. No rewriting offsets or duplicating the image payload.
     fun pointAt(file: File, index: Int) = RandomAccessFile(file, "rw").use {
         it.seek(primaryOffset)
@@ -74,6 +75,7 @@ object Heif {
                 if (String(name).contains("rdf+xml")) xmp += id
             }
         }
+        val links = mutableMapOf<Int,List<Int>>()
         fields.firstOrNull { it.tag == "iref" }?.let { refs ->
             seek(refs.data)
             val large = readUnsignedByte() != 0
@@ -85,7 +87,9 @@ object Heif {
                 if (ref.tag == "dimg") {
                     val count = readUnsignedShort()
                     require(count * (if (large) 4 else 2) <= ref.end-filePointer)
-                    repeat(count) { skip += id(large) }
+                    val children = List(count) { id(large) }
+                    skip.addAll(children)
+                    if (count in 1..1024) links[from] = children
                 }
             }
             photos.removeAll(skip)
@@ -105,6 +109,8 @@ object Heif {
         }
         val count = id(version == 2)
         require(count in 1..32000)
+        val extents = mutableMapOf<Int,Extent>()
+        val inline = fields.firstOrNull { it.tag=="idat" }
         var schedule: Schedule? = null
         var left = 2_000_000L
         repeat(count) {
@@ -114,7 +120,15 @@ object Heif {
             val start = number(base shr 4)
             val n = readUnsignedShort()
             val indexSize = if (version == 0) 0 else base and 15
-            if (item !in xmp || schedule != null) {
+            if (item !in xmp && links.isNotEmpty() && n==1 && source==0 && method in 0..1) {
+                number(indexSize)
+                val origin = if (method==0) 0L else inline?.data ?: -1L
+                val at = Math.addExact(Math.addExact(start,origin),number(sizes shr 4))
+                val len = number(sizes and 15)
+                val end = if (method==0) length() else inline?.end ?: 0L
+                if (origin>=0 && len in 1..16777216L && at<=end-len)
+                    extents[item] = Extent(at,len.toInt())
+            } else if (item !in xmp || schedule != null) {
                 seek(filePointer + n * (indexSize + (sizes shr 4) + (sizes and 15)))
             } else {
                 require(source == 0 && method in 0..1)
@@ -142,6 +156,52 @@ object Heif {
         seek(primary.data)
         val wide = readInt() ushr 24 != 0
         require(id(wide) in photos && filePointer <= primary.end)
-        return Container(times, photos, primary.data+4, wide)
+        val container = Container(times, photos, primary.data+4, wide)
+        // Optional fast path. Unknown transforms and property layouts stay with Android.
+        if (links.isNotEmpty()) container.grids = runCatching {
+            val iprp = fields.first { it.tag=="iprp" }
+            val props = boxes(iprp.data,iprp.end)
+            val ipco = props.single { it.tag=="ipco" }
+            val items = boxes(ipco.data,ipco.end)
+            val ipma = props.single { it.tag=="ipma" }
+            seek(ipma.data)
+            val flags = readInt()
+            val associations = mutableMapOf<Int,List<Box>>()
+            repeat(readInt().also { require(it in 1..32000) }) {
+                val key = id(flags ushr 24 != 0)
+                val n = readUnsignedByte()
+                require(n<=32)
+                associations[key] = List(n) {
+                    val idx = if (flags and 1 == 0) readUnsignedByte() and 127 else readUnsignedShort() and 32767
+                    items.getOrNull(idx-1)
+                }.filterNotNull()
+                require(filePointer<=ipma.end)
+            }
+            val configs = mutableMapOf<Box,ByteArray>()
+            fun properties(key:Int):List<Box> = associations.getValue(key).also { list ->
+                require(list.none { it.tag=="imir" || it.tag=="clap" ||
+                    (it.tag=="irot" && run { seek(it.data); readUnsignedByte()!=0 }) })
+            }
+            times.indices.associate { index ->
+                val key = photos[index]
+                properties(key)
+                val ids = links.getValue(key)
+                val first = properties(ids.first())
+                val hvcc = first.single { it.tag=="hvcC" }
+                val ispe = first.single { it.tag=="ispe" }
+                require(ids.all { val p=properties(it); hvcc in p && ispe in p })
+                val config = configs.getOrPut(hvcc) {
+                    require(hvcc.end-hvcc.data in 23..65536)
+                    seek(hvcc.data)
+                    ByteArray((hvcc.end-hvcc.data).toInt()).also { readFully(it) }
+                }
+                require(ispe.end-ispe.data>=12)
+                seek(ispe.data+4)
+                val tw = readInt()
+                val th = readInt()
+                index to TileGrid.read(this,extents.getValue(key),tw,th,config,ids.map { extents.getValue(it) })
+            }
+        }.getOrDefault(emptyMap())
+        return container
     }
 }
