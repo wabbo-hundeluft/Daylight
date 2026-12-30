@@ -45,6 +45,19 @@ class ReleaseTest {
         assertTrue(Releases.due(1200,1234))
     }
 
+    @Test fun recentBackgroundCheckDoesNotHideUpdatesInForeground() = runBlocking {
+        android.os.SystemClock.setCurrentTimeMillis(1_700_000_000_000L)
+        var requests = 0
+        val store = Updates(context) { requests++; "v1.10.0" }
+        store.prefs.edit().clear().putLong("last", System.currentTimeMillis() - 3_600_000).commit()
+        assertEquals(Updates.Result.SKIPPED, store.check())
+        assertNull(store.available())
+        assertEquals(Updates.Result.OK, store.check(foreground = true))
+        assertEquals("v1.10.0", store.available())
+        assertEquals(Updates.Result.OK, store.check(foreground = true))
+        assertEquals(2, requests)
+    }
+
     @Test fun schedulesOnePublicCheckAndDropsLegacyToken() = runBlocking {
         val store=Updates(context)
         val scheduler=context.getSystemService(JobScheduler::class.java)

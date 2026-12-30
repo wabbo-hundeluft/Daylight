@@ -24,7 +24,7 @@ Use **Change wallpaper** to browse your collection. Hold an item to remove it. D
 
 ## Automatic updates
 
-Daylight checks the public GitHub repository when a check is due and about once a day in the background. When a newer stable release is available, tap **New version available** and **Download update**. On the first installation through Daylight, Android may ask you to allow installs from this app. Return to Daylight and tap the download action again to continue with the already downloaded APK. Android asks you to confirm each installation.
+Daylight checks the public GitHub repository once each time the app comes to the foreground. Android schedules a separate daily check in the background. When a newer stable release is available, tap **New version available** and **Download update**. On the first installation through Daylight, Android may ask you to allow installs from this app. Return to Daylight and tap the download action again to continue with the already downloaded APK. Android asks you to confirm each installation.
 
 ## Build
 

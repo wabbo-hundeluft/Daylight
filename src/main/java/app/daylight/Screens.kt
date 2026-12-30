@@ -39,7 +39,7 @@ private data class Page(val paper:Paper?,val preview:Boolean,val busy:Boolean,va
         LaunchedEffect(state) {
             if(state==Lifecycle.State.RESUMED) {
                 updates.schedule()
-                updates.check()
+                updates.check(foreground = true)
             }
         }
         val preview = vm.preview

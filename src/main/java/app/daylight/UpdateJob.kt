@@ -8,7 +8,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.io.IOException
 
-internal class Updates(private val app:Context) {
+internal class Updates(private val app:Context, private val fetchLatest:()->String=Releases::latest) {
     val prefs=app.getSharedPreferences("updates",Context.MODE_PRIVATE)
     init {
         if(prefs.contains("key") || prefs.contains("enabled")) {
@@ -35,12 +35,12 @@ internal class Updates(private val app:Context) {
 
     enum class Result { OK, OFFLINE, INVALID, SKIPPED }
 
-    suspend fun check(force:Boolean=false) = withContext(Dispatchers.IO) {
+    suspend fun check(foreground:Boolean=false) = withContext(Dispatchers.IO) {
         mutex.withLock {
-            if(!force && !Releases.due(System.currentTimeMillis(),prefs.getLong("last",0)))
+            if (!foreground && !Releases.due(System.currentTimeMillis(), prefs.getLong("last",0)))
                 return@withLock Result.SKIPPED
             val result=try {
-                val tag=Releases.latest()
+                val tag=fetchLatest()
                 ensureActive()
                 prefs.edit().putString("latest",tag).apply()
                 Result.OK

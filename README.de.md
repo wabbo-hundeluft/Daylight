@@ -31,7 +31,7 @@ Der Import benötigt freien Speicher für eine dauerhafte private Kopie der Quel
 
 ## GitHub-Updates
 
-Daylight prüft beim Öffnen, falls eine Prüfung fällig ist, und etwa einmal täglich im Hintergrund, ob es einen neueren stabilen GitHub-Release gibt. Die Prüfung verwendet das öffentliche Repository ohne Anmeldung. Wenn ein Update bereitsteht, erscheint der Link **Neue Version verfügbar**.
+Daylight prüft bei jedem Öffnen der App, ob ein neuerer stabiler GitHub-Release vorliegt. Im Hintergrund plant Android eine tägliche Prüfung. Die Prüfung verwendet das öffentliche Repository ohne Anmeldung. Wenn ein Update bereitsteht, erscheint der Link **Neue Version verfügbar**.
 
 Tippe auf den Link und dann auf **Update herunterladen**. Beim ersten Mal kann Android dich bitten, Installationen aus Daylight zu erlauben. Wenn du die Freigabe erteilt hast, tippe erneut auf **Update herunterladen**. Daylight verwendet die bereits geladene APK. Android fragt vor jeder Installation nach deiner Bestätigung.
 
