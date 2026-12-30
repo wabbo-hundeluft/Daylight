@@ -24,6 +24,26 @@ private data class Page(val paper:Paper?,val preview:Boolean,val busy:Boolean,va
 
 @Composable fun Daylight(vm: Model, choose: () -> Unit, activate: () -> Unit, locate: () -> Unit, city: (Place)->Unit) {
     Theme(isSystemInDarkTheme()) {
+        val app=LocalContext.current.applicationContext
+        val updates=remember(app) { Updates(app) }
+        var updateSheet by remember { mutableStateOf(false) }
+        var latest by remember { mutableStateOf(updates.available()) }
+        var denied by remember { mutableStateOf(updates.prefs.getString("status",null)=="ACCESS") }
+        val state by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
+        DisposableEffect(updates) {
+            val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener { _,_ ->
+                latest=updates.available()
+                denied=updates.prefs.getString("status",null)=="ACCESS"
+            }
+            updates.prefs.registerOnSharedPreferenceChangeListener(listener)
+            onDispose { updates.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
+        }
+        LaunchedEffect(state) {
+            if(state==Lifecycle.State.RESUMED && updates.enabled()) {
+                updates.schedule()
+                updates.check()
+            }
+        }
         val preview = vm.preview
         val paper = preview ?: vm.current
         val gallery=!vm.busy && preview==null && vm.collection.isNotEmpty() && (vm.gallery || vm.current==null)
@@ -33,12 +53,23 @@ private data class Page(val paper:Paper?,val preview:Boolean,val busy:Boolean,va
             Scene(Page(if(vm.busy) null else paper,preview!=null,vm.busy,gallery),
                 { Triple(it.paper?.folder,it.preview,it.busy to it.gallery) }) { page ->
                 Column(Modifier.fillMaxSize()) {
-                    if(page.gallery) CollectionPage(vm,choose)
+                    if(page.gallery) CollectionPage(vm,choose) { updateSheet=true }
                     else if (page.paper == null) Welcome(page.busy,choose,vm::cancel,vm.progress)
                     else Detail(page.paper,page.preview,vm.active,vm::back,activate,vm)
                 }
             }
+            if(!gallery && !vm.busy && preview==null) {
+                val tap=touch()
+                TextButton({ tap();updateSheet=true },Modifier.align(Alignment.TopCenter)) {
+                    Copy(when {
+                        denied -> words("Check GitHub access","GitHub-Zugriff prüfen")
+                        latest!=null -> words("Update available","Update verfügbar")
+                        else -> "Updates"
+                    },14,latest!=null,if(latest!=null) ink else muted)
+                }
+            }
         }
+        if(updateSheet) UpdateSheet(updates) { updateSheet=false }
         if (vm.locating) AlertDialog(onDismissRequest={},confirmButton={},containerColor=MaterialTheme.colorScheme.surface,
             text={ Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                 CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp)
@@ -108,7 +139,7 @@ private data class Page(val paper:Paper?,val preview:Boolean,val busy:Boolean,va
         val height=maxHeight
         val area=if(short) Modifier.verticalScroll(rememberScrollState()) else Modifier
         Column(area.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally) {
-            Spacer(Modifier.height(if(preview) 12.dp else 42.dp))
+            Spacer(Modifier.height(if(preview) 12.dp else 60.dp))
             val bounds=if(short) Modifier.height((height*.58f).coerceIn(200.dp,390.dp)) else Modifier.weight(1f)
             Box(bounds.fillMaxWidth(),contentAlignment=Alignment.Center) {
                 val frame=Modifier.aspectRatio(displayAspect()).shadow(10.dp,RoundedCornerShape(20.dp))

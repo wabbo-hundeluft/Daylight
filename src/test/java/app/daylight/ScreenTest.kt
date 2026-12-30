@@ -120,6 +120,17 @@ class ScreenTest {
         vm.preview = null
         vm.active = true
         screenshot("active")
+        val updates=Updates(activity)
+        updates.prefs.edit().putString("latest","v1.6.0").apply()
+        screenshot("update")
+        val old=BitmapFactory.decodeFile("build/screens/active$suffix.png")
+        val fresh=BitmapFactory.decodeFile("build/screens/update$suffix.png")
+        Assert.assertTrue((0 until w.toInt()).any { x ->
+            (0 until 48).any { y -> old.getPixel(x,y)!=fresh.getPixel(x,y) }
+        })
+        old.recycle()
+        fresh.recycle()
+        updates.prefs.edit().clear().apply()
         Assert.assertFalse(vm.gallery)
         drag(w/2,h-48,w/2,h-48)
         Assert.assertTrue("Switch opens the library",vm.gallery)

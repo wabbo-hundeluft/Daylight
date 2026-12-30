@@ -1,3 +1,11 @@
+# Prüfprotokoll Daylight 1.5.0
+
+Die Release-APK mit versionCode 8 verwendet das Signaturzertifikat von 1.4.2. Der Release-Build und der Build der Gerätetests waren erfolgreich.
+
+Alle 36 JVM- und Robolectric-Tests bestanden. Die Update-Tests verwenden lokale Beispieldaten. Sie prüfen Versionsvergleich, Release-Auswahl, Zeitabstände, Netzbedingung, Jobplanung und das Entfernen der Verbindung. Die gerenderten Ansichten zeigen einen simulierten Updatehinweis auf Deutsch im dunklen Modus und auf Englisch im hellen Modus.
+
+Für den Gerätetest steht noch aus, die Verbindung zu einem privaten GitHub-Release einzurichten, den Android Keystore zu prüfen und nach Neustart und Energiesparmodus die tatsächliche Ausführung des Jobs zu beobachten. Anschließend eine neuere, gleich signierte APK über den Release-Link installieren und prüfen, dass der Hinweis verschwindet und die Sammlung erhalten bleibt.
+
 # Prüfprotokoll Daylight 1.4
 
 Paket app.daylight, versionCode 5, minSdk 29, targetSdk 35. Das Update trägt dasselbe Zertifikat wie 1.3. Prüfsumme der APK im Prüfarchiv.

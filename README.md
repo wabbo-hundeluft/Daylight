@@ -1,6 +1,6 @@
-# Daylight 1.4 für Android
+# Daylight 1.5.0 für Android
 
-Native Offline-App für ein dynamisches macOS-Wallpaper. Die Oberfläche entwickelt das freigegebene [Kite-Design](https://kite.new/p/fi4s59q5fvvwc47m) weiter. [Gestaltung und Interaktion](GESTALTUNG.md) beschreibt Referenzen, Animation und Haptik. Daylight ist der lokale App-Name. Die App hat keine Internetberechtigung, keine Analysefunktion und keinen Hintergrund-Standortzugriff.
+Native Android-App für dynamische macOS-Wallpaper. Import, Sammlung und Wallpaper funktionieren offline. Die Oberfläche entwickelt das freigegebene [Kite-Design](https://kite.new/p/fi4s59q5fvvwc47m) weiter. [Gestaltung und Interaktion](GESTALTUNG.md) beschreibt Referenzen, Animation und Haptik. Daylight ist der lokale App-Name. Nur die optionale GitHub-Updateprüfung verwendet die Internetberechtigung. Es gibt keine Analysefunktion und keinen Hintergrund-Standortzugriff.
 
 ## Installation und Benutzung
 
@@ -18,6 +18,20 @@ Daylight bewahrt jeden abgeschlossenen Import als eigenständiges Set im private
 Bei einem Update von 1.0 oder 1.1 sind die vorbereiteten Bilder bereits beschnitten. Für die volle Bildbreite die ursprüngliche HEIC-Datei einmal neu importieren.
 
 Der Import benötigt freien Speicher für die temporäre Quelldatei und für vorbereitete Bilder. Ein abgebrochener Wechsel behält das bisherige Set. Die Auswahldatei bleibt beim Dokumentanbieter unverändert.
+
+## GitHub-Updates
+
+Die Prüfung benötigt Leserechte für das private Repository [wabbo-hundeluft/Daylight](https://github.com/wabbo-hundeluft/Daylight). Eine Anmeldung im Browser gilt nicht automatisch für die App.
+
+1. In Daylight „Updates“ öffnen und „Token auf GitHub erstellen“ wählen. Das Konto benötigt Zugriff auf das private Repository.
+2. Einen **Fine-grained personal access token** mit Ablaufdatum erstellen. Als Eigentümer wabbo-hundeluft und unter „Only select repositories“ ausschließlich Daylight auswählen. Unter „Repository permissions“ für „Contents“ nur „Read-only“ setzen. Die automatisch gesetzten Leserechte für „Metadata“ belassen. Keine Schreibrechte erteilen.
+3. Den Token ausschließlich im Passwortfeld der App einfügen und „GitHub verbinden“ antippen. Die erste Prüfung startet sofort. Die App speichert den Token erst nach erfolgreicher Prüfung verschlüsselt auf dem Gerät. Nicht in Chats, Logs oder Quellcode einfügen.
+4. Über „Update verfügbar“ den Release auf GitHub öffnen und die APK herunterladen. Bei privatem Zugriff auch im Browser oder der GitHub-App anmelden. Android übernimmt die Installationsbestätigung und prüft bei Updates die Signatur.
+5. „GitHub trennen“ beendet die automatische Prüfung und entfernt die lokale Verbindung. Den Token bei Bedarf zusätzlich in den [GitHub-Einstellungen](https://github.com/settings/personal-access-tokens) widerrufen. Bei Ablauf über „GitHub-Zugriff prüfen“ einen neuen Token eintragen.
+
+Daylight verwendet [GitHubs neuesten stabilen Release](https://docs.github.com/en/rest/releases/releases#get-the-latest-release) mit dem Tag vX.Y.Z und einem fertig hochgeladenen Asset Daylight-X.Y.Z.apk. Die Version wird komponentenweise mit der installierten App verglichen. Es gibt keine automatische Installation und keine Benachrichtigung außerhalb der App. Die Prüfung startet erst nach der Einrichtung. Android plant einen wiederkehrenden Job mit Netzbedingung und 24 Stunden Intervall. Energiesparen und fehlendes Netz können ihn verzögern. Bei Rückkehr in die App wird eine fällige Prüfung nachgeholt. Fehler beim Netzabruf blockieren die Wallpaper-Funktionen nicht. Eine manuelle Prüfung ist möglich.
+
+Die neue Berechtigung RECEIVE_BOOT_COMPLETED ermöglicht dem System, den Job nach einem Neustart beizubehalten. ACCESS_NETWORK_STATE dient der Netzbedingung. Die App verwendet keine zusätzlichen dauerhaften Dienste. HTTPS-Anfragen gehen an api.github.com, folgen keinen Weiterleitungen und enthalten keine Bild-, Standort- oder Sammlungsdaten. GitHub erhält unter anderem die IP-Adresse und den Authorization-Header. Der Token wird lokal mit AES-GCM und einem Schlüssel aus dem Android Keystore geschützt.
 
 ## Build
 
@@ -42,6 +56,8 @@ Der letzte Befehl benötigt ein angeschlossenes Testgerät. Die Debug-APK liegt 
 | MainActivity.kt | Verbindet ViewModel, Dateiauswahl, Android-Standort und ACTION_CHANGE_LIVE_WALLPAPER. |
 | Crop.kt | Berechnet den sichtbaren Bereich beim Zoomen und Verschieben. |
 | Collection.kt | Vertikale Sammlung mit festem Import-Button. Lädt die Vorschaubilder sichtbarer Zeilen bedarfsgerecht. |
+| Releases.kt, UpdateJob.kt | Prüfen und vergleichen GitHub-Releases. Ein netzgebundener Systemjob und die Vordergrundprüfung teilen dieselbe zeitliche Begrenzung. |
+| UpdateKey.kt, UpdateSheet.kt | Lokale Verschlüsselung, Einrichtung, Versionshinweis und Trennen der Verbindung. |
 | Active.kt | Sichtbarer Countdown und einmaliger Hinweis zu einer expliziten Hintergrundbeschränkung. |
 | PreviewGesture.kt | Übersetzt weitergereichte Android-Touch-Ereignisse in Ausschnitte. Pro abgeschlossener Geste aktualisiert die Engine den vorgemerkten Datensatz. |
 | Loading.kt, Motion.kt | Eigene Importillustration, echte Fortschrittsanzeige, Übergänge und Haptik. |
