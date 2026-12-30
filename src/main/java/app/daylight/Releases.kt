@@ -37,9 +37,12 @@ internal object Releases {
         return tag
     }
 
-    class AccessDenied: IOException()
+    fun apkUrl(tag:String):String {
+        require(parts(tag)!=null)
+        return "https://github.com/$REPO/releases/download/$tag/Daylight-${tag.removePrefix("v")}.apk"
+    }
 
-    fun latest(token:String?):String {
+    fun latest():String {
         val connection=URL("https://api.github.com/repos/$REPO/releases/latest").openConnection() as HttpsURLConnection
         try {
             connection.instanceFollowRedirects=false
@@ -48,7 +51,6 @@ internal object Releases {
             connection.readTimeout=8000
             connection.setRequestProperty("Accept","application/vnd.github+json")
             connection.setRequestProperty("User-Agent","Daylight-Android")
-            if(token!=null) connection.setRequestProperty("Authorization","Bearer $token")
             when(val code=connection.responseCode) {
                 200 -> return connection.inputStream.bufferedReader().use { reader ->
                     val buffer=CharArray(4096)
@@ -61,8 +63,6 @@ internal object Releases {
                     }
                     parse(body.toString())
                 }
-                401,404 -> throw AccessDenied()
-                403 -> if(connection.getHeaderField("X-RateLimit-Remaining")=="0") throw IOException() else throw AccessDenied()
                 else -> throw IOException("HTTP $code")
             }
         } finally { connection.disconnect() }

@@ -28,18 +28,16 @@ private data class Page(val paper:Paper?,val preview:Boolean,val busy:Boolean,va
         val updates=remember(app) { Updates(app) }
         var updateSheet by remember { mutableStateOf(false) }
         var latest by remember { mutableStateOf(updates.available()) }
-        var denied by remember { mutableStateOf(updates.prefs.getString("status",null)=="ACCESS") }
         val state by LocalLifecycleOwner.current.lifecycle.currentStateFlow.collectAsState()
         DisposableEffect(updates) {
             val listener=android.content.SharedPreferences.OnSharedPreferenceChangeListener { _,_ ->
                 latest=updates.available()
-                denied=updates.prefs.getString("status",null)=="ACCESS"
             }
             updates.prefs.registerOnSharedPreferenceChangeListener(listener)
             onDispose { updates.prefs.unregisterOnSharedPreferenceChangeListener(listener) }
         }
         LaunchedEffect(state) {
-            if(state==Lifecycle.State.RESUMED && updates.enabled()) {
+            if(state==Lifecycle.State.RESUMED) {
                 updates.schedule()
                 updates.check()
             }
@@ -53,23 +51,17 @@ private data class Page(val paper:Paper?,val preview:Boolean,val busy:Boolean,va
             Scene(Page(if(vm.busy) null else paper,preview!=null,vm.busy,gallery),
                 { Triple(it.paper?.folder,it.preview,it.busy to it.gallery) }) { page ->
                 Column(Modifier.fillMaxSize()) {
-                    if(page.gallery) CollectionPage(vm,choose) { updateSheet=true }
+                    if(page.gallery) CollectionPage(vm,choose,latest!=null) { updateSheet=true }
                     else if (page.paper == null) Welcome(page.busy,choose,vm::cancel,vm.progress)
                     else Detail(page.paper,page.preview,vm.active,vm::back,activate,vm)
                 }
             }
-            if(!gallery && !vm.busy && preview==null) {
-                val tap=touch()
-                TextButton({ tap();updateSheet=true },Modifier.align(Alignment.TopCenter)) {
-                    Copy(when {
-                        denied -> words("Check GitHub access","GitHub-Zugriff prüfen")
-                        latest!=null -> words("Update available","Update verfügbar")
-                        else -> "Updates"
-                    },14,latest!=null,if(latest!=null) ink else muted)
-                }
+            if(!gallery && !vm.busy && preview==null && latest!=null) {
+                UpdateLink(Modifier.align(Alignment.TopCenter)) { updateSheet=true }
             }
         }
-        if(updateSheet) UpdateSheet(updates) { updateSheet=false }
+        val update = latest
+        if(updateSheet && update!=null) UpdateSheet(update) { updateSheet=false }
         if (vm.locating) AlertDialog(onDismissRequest={},confirmButton={},containerColor=MaterialTheme.colorScheme.surface,
             text={ Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(16.dp)) {
                 CircularProgressIndicator(Modifier.size(24.dp),strokeWidth=2.dp)

@@ -45,17 +45,16 @@ class ReleaseTest {
         assertTrue(Releases.due(1200,1234))
     }
 
-    @Test fun offlineUntilEnabledAndSingleConnectedJob() = runBlocking {
+    @Test fun schedulesOnePublicCheckAndDropsLegacyToken() = runBlocking {
         val store=Updates(context)
         val scheduler=context.getSystemService(JobScheduler::class.java)
-        store.prefs.edit().clear().commit()
-        assertEquals(Updates.Result.SKIPPED,store.check())
-        assertEquals(Updates.Result.ACCESS,store.connect("bad"))
-        assertFalse(store.enabled())
-        store.prefs.edit().putBoolean("enabled",true).putLong("last",System.currentTimeMillis())
-            .putString("latest","v1.10.0").apply()
-        store.schedule()
-        store.schedule()
+        store.prefs.edit().clear().putBoolean("enabled",true).putString("key","legacy").commit()
+        val migrated=Updates(context)
+        assertFalse(store.prefs.contains("key"))
+        assertFalse(store.prefs.contains("enabled"))
+        store.prefs.edit().putLong("last",System.currentTimeMillis()).putString("latest","v1.10.0").apply()
+        migrated.schedule()
+        migrated.schedule()
         val job=scheduler.allPendingJobs.single { it.service.className==UpdateJob::class.java.name }
         assertEquals(JobInfo.NETWORK_TYPE_ANY,job.networkType)
         assertTrue(job.isPersisted)
@@ -65,8 +64,7 @@ class ReleaseTest {
         assertEquals("v1.10.0",store.available())
         store.prefs.edit().putString("latest","v1.4.2").apply()
         assertNull(store.available())
-        store.disconnect()
-        assertFalse(store.enabled())
-        assertNull(scheduler.getPendingJob(job.id))
+        assertEquals("https://github.com/wabbo-hundeluft/Daylight/releases/download/v1.10.0/Daylight-1.10.0.apk",
+            Releases.apkUrl("v1.10.0"))
     }
 }

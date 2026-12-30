@@ -2,7 +2,7 @@
 
 **Language:** [English](README.md) · [Deutsch](README.de.md)
 
-[![Download Daylight 1.5.1](https://img.shields.io/badge/Download-Daylight%201.5.1-ECC00F?style=for-the-badge&logo=android&logoColor=black)](https://github.com/wabbo-hundeluft/Daylight/releases/latest)
+[![Download Daylight](https://img.shields.io/badge/Download-Daylight-ECC00F?style=for-the-badge&logo=android&logoColor=black)](https://github.com/wabbo-hundeluft/Daylight/releases/latest)
 
 Daylight creates dynamic wallpapers from your own images. Build a collection, choose how each image is cropped, and let it change throughout the day. The app works offline.
 
@@ -24,7 +24,7 @@ Use **Change wallpaper** to browse your collection. Hold an item to remove it. D
 
 ## Automatic updates
 
-Open **Updates** in the app to connect a fine-grained GitHub token with read-only **Contents** permission for this repository. Daylight checks for stable releases about once a day and shows an update link in the app. Android asks you to confirm installation. Update checks are optional.
+Daylight checks the public GitHub repository when a check is due and about once a day in the background. When a newer stable release is available, tap **New version available** and **Download update**. On the first installation through Daylight, Android may ask you to allow installs from this app. Return to Daylight and tap the download action again to continue with the already downloaded APK. Android asks you to confirm each installation.
 
 ## Build
 

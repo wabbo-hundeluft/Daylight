@@ -21,6 +21,8 @@ class ScreenTest {
     internal fun render(suffix: String) {
         org.robolectric.shadows.ShadowChoreographer.setPaused(true)
         org.robolectric.shadows.ShadowChoreographer.setFrameDelay(Duration.ofMillis(16))
+        Updates(RuntimeEnvironment.getApplication()).prefs.edit()
+            .putLong("last", System.currentTimeMillis()).apply()
         val controller = Robolectric.buildActivity(MainActivity::class.java).setup()
         val activity = controller.get()
         val vm = ViewModelProvider(activity)[Model::class.java]

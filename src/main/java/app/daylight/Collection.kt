@@ -12,14 +12,14 @@ import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.*
 
-@Composable internal fun ColumnScope.CollectionPage(vm:Model,choose:()->Unit,updates:()->Unit) {
+@Composable internal fun ColumnScope.CollectionPage(vm:Model,choose:()->Unit,updateAvailable:Boolean,updates:()->Unit) {
     Row(Modifier.fillMaxWidth().padding(horizontal=12.dp).heightIn(min=82.dp),
         verticalAlignment=Alignment.CenterVertically) {
         if(vm.current!=null) RoundAction("back",words("Back","Zurück"),vm::back)
         Copy(words("My collection","Meine Sammlung"),26,true,modifier=Modifier.weight(1f).padding(start=12.dp))
-        val tap=touch()
-        TextButton({ tap();updates() }) { Copy("Updates",14,color=muted) }
+
     }
+    if(updateAvailable) UpdateLink(Modifier.align(Alignment.CenterHorizontally),updates)
     LazyColumn(Modifier.weight(1f),contentPadding=PaddingValues(horizontal=24.dp,vertical=8.dp)) {
         items(vm.collection,key={it.folder.name}) { p -> LibraryRow(vm,p) }
     }
